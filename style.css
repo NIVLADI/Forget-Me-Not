@@ -224,3 +224,54 @@
 .tm-save.tm-inline {
   inset: auto !important;
 }
+dialog.tm-dialog {
+  padding: 0;
+  overflow: hidden;
+}
+dialog.tm-dialog[open] {
+  display: flex;
+  flex-direction: column;
+}
+.tm-dialog .tm-header {
+  flex: none;
+  padding: 12px 18px;
+  border-bottom: 1px solid var(--SmartThemeBorderColor, #78658d);
+}
+.tm-dialog .tm-scroll {
+  min-height: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+  padding: 0 18px 16px;
+}
+.tm-badge {
+  font-size: 0.92em;
+  padding: 10px 0;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+.tm-command {
+  display: block;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  user-select: all;
+  margin-bottom: 8px;
+}
+.tm-settings .tm-profile,
+.tm-dialog .tm-profile {
+  max-width: 100%;
+  text-overflow: ellipsis;
+}
+.tm-settings input[readonly] {
+  opacity: 0.75;
+}
+@media (max-width: 500px) {
+  .tm-dialog .tm-scroll {
+    padding: 0 12px 12px;
+  }
+  .tm-dialog .tm-header {
+    padding: 8px 12px;
+  }
+  .tm-dialog .tm-heading {
+    font-size: 1.04em;
+  }
+}
