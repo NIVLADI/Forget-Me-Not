@@ -8,15 +8,20 @@ with sync_playwright() as pw:
  b=pw.chromium.launch(executable_path=shutil.which("chromium"))
  page=b.new_page(viewport={"width":390,"height":740})
  page.set_default_timeout(3500)
- errors=[];sent=[];fail=[]
+ errors=[];sent=[];fail=[];requests=[]
  page.on('pageerror',lambda e:errors.append(str(e)))
  def mock(route):
   req=route.request
   if req.url=="http://localhost:8000/":
    return route.fulfill(content_type="text/html",body=html)
   assert req.url.startswith('https://api.telegram.org/bot123:FAKE_TEST/')
+  requests.append(req.url)
   method=req.url.split('/')[-1]
-  answer={"getMe":{"id":12,"username":"ExampleBot"},"getChat":{"is_forum":True,"id":int(req.post_data_json.get("chat_id",0))},
+  address=str(req.post_data_json.get("chat_id",0))
+  cid=-10004 if address=='@public' else int(address)
+  kind={-23:'group',-10004:'channel',-10005:'channel',-10006:'channel',245:'private'}.get(cid,'supergroup')
+  answer={"getMe":{"id":12,"username":"ExampleBot"},"getChat":{"is_forum":cid in [-10001,-10002],"id":cid,"type":kind},
+   "getChatMember":{"status":"administrator","can_post_messages":cid!=-10006},
    "getUpdates":[{"message":{"chat":{"id":-10002},"message_thread_id":i,"text":"/register@"+name+" Тема"}} for i,name in [(5,"ExampleBot"),(6,"OtherBot"),(9,"ExampleBot")]]}
   if method=="sendMessage":sent.append(req.post_data_json)
   result={"ok":not fail,"result":answer.get(method,True)}
@@ -45,6 +50,25 @@ with sync_playwright() as pw:
   press('Готово')
   return sent.pop()
  boot({'chat':'-10001','groups':{'12@-10001':[{'id':'5','name':'Old'}]},'last':{'key':'12@-10001','id':'5'},'remember':True,'persona':True,'date':True})
+ before=len(requests)
+ press('Изменить')
+ assert loc('input[type=password]').count()==0
+ title=loc('input[placeholder="Мои истории"]')
+ title.fill('   ')
+ press('Сохранить профиль')
+ page.get_by_text('Введите название профиля').wait_for()
+ title.fill('БЕЗДНА')
+ press('Сохранить профиль')
+ page.get_by_text('✓ Профиль сохранён').wait_for()
+ assert 'БЕЗДНА' in loc('#tm-settings .tm-profile').inner_text()
+ press('Изменить')
+ title.fill('Отмена правки')
+ press('Отмена')
+ assert len(requests)==before
+ data=page.evaluate('p.tavernMemories')
+ assert data['profiles']['-10001']=='БЕЗДНА'
+ boot(data)
+ assert 'БЕЗДНА' in loc('#tm-settings .tm-profile').inner_text()
  connect()
  select()
  topic=loc('dialog select').last
@@ -64,7 +88,7 @@ with sync_playwright() as pw:
  assert d['chat_id']=='-10001'
  press('＋ Создать')
  loc('input[placeholder="Мои истории"]').fill('Second')
- loc('input[placeholder="-100…"]').fill('-10002')
+ loc('input[placeholder^="-100…"]').fill('-10002')
  press('Сохранить профиль')
  press('Получить темы')
  loc('#tm-settings select').last.select_option('9')
@@ -114,8 +138,10 @@ with sync_playwright() as pw:
  press('Отмена')
  press('Изменить')
  loc('input[placeholder="Мои истории"]').fill('Renamed')
- press('Сохранить профиль')
- page.get_by_text('✓ Подключено',exact=False).wait_for()
+ before=len(requests)
+ title.press('Enter')
+ page.get_by_text('✓ Профиль сохранён').wait_for()
+ assert len(requests)==before
  assert 'Renamed' in loc('#tm-settings .tm-profile').inner_text()
  page.once('dialog',lambda dialog:dialog.accept())
  press('Удалить')
@@ -123,8 +149,43 @@ with sync_playwright() as pw:
  press('Отключить')
  assert loc('input[type=password]').input_value()==''
  boot({})
- loc('input[placeholder="-100…"]').fill('-10002')
+ loc('input[placeholder^="-100…"]').fill('-10002')
  connect()
+ press('Получить темы')
+ loc('#tm-settings select').last.select_option('5')
+ before=sum(u.endswith('/getUpdates') for u in requests)
+ def create(address):
+  press('＋ Создать')
+  loc('input[placeholder^="-100…"]').fill(address)
+  press('Сохранить профиль')
+ for address,cid in [('-23','-23'),('-10003','-10003'),('@public','-10004'),('-10005','-10005'),('245','245')]:
+  create(address)
+  page.get_by_text('✓ Подключено',exact=False).wait_for()
+  assert loc('#tm-settings .tm-profile').input_value()==cid
+  assert not loc('#tm-settings .tm-command').count()
+  press('Отправить тест в Telegram')
+  page.get_by_text('Тест отправлен').wait_for()
+  d=sent.pop()
+  assert d['chat_id']==cid and 'message_thread_id' not in d
+  select()
+  assert not topic.is_visible()
+  profile.select_option('-10002')
+  assert topic.is_visible() and loc('dialog .tm-primary').is_disabled()
+  topic.select_option('9')
+  profile.select_option(cid)
+  assert not topic.is_visible()
+  d=send()
+  assert d['chat_id']==cid and 'message_thread_id' not in d
+ assert sum(u.endswith('/getUpdates') for u in requests)==before
+ create('-10006')
+ page.get_by_text('Дайте боту права',exact=False).wait_for()
+ assert '-10006' not in page.evaluate('p.tavernMemories.profiles')
+ boot(page.evaluate('p.tavernMemories'))
+ connect()
+ select()
+ assert not topic.is_visible()
+ profile.select_option('-23')
+ assert send()['chat_id']=='-23'
  assert not errors,errors
  print('Chromium OK')
  b.close()

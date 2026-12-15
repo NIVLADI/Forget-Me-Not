@@ -110,6 +110,20 @@
   const flags = ["character", "persona", "format", "date", "number"];
   const sessionKey = (id) => session.bot.id + "@" + id;
   const savedProfiles = () => prefs().profiles || {};
+  // Profiles created before 0.4 were always forum supergroups.
+  const kindOf = (id) => prefs().chatTypes?.[id] ?? "forum";
+  const isForum = (id) => kindOf(id) === "forum";
+  const kinds = {
+    forum: "🗂 Группа с темами",
+    group: "💬 Обычная группа",
+    channel: "📢 Канал",
+    private: "👤 Личный диалог с ботом",
+  };
+  function classify(chat) {
+    if (chat.type === "supergroup") return chat.is_forum ? "forum" : "group";
+    if (["group", "channel", "private"].includes(chat.type)) return chat.type;
+    return null;
+  }
   function migrate() {
     const p = prefs();
     if (p.profiles) return;
@@ -163,12 +177,14 @@
     if (
       !s ||
       !savedProfiles()[chat] ||
-      !prefs().groups?.[sessionKey(chat)]?.some((t) => t.id === topic)
+      (isForum(chat)
+        ? !prefs().groups?.[sessionKey(chat)]?.some((t) => t.id === topic)
+        : !!topic)
     )
       throw Error();
     await telegram(s, "sendMessage", {
       chat_id: chat,
-      message_thread_id: Number(topic),
+      ...(isForum(chat) ? { message_thread_id: Number(topic) } : {}),
       ...payload,
       link_preview_options: { is_disabled: true },
     });
@@ -184,7 +200,7 @@
     root.id = "tm-settings";
     const toggle = el("div", "inline-drawer-toggle inline-drawer-header");
     toggle.append(
-      el("b", "", "🪻 Tavern Memories · 0.3.0 α"),
+      el("b", "", "🪻 Tavern Memories · 0.4.0 α"),
       el("div", "inline-drawer-icon fa-solid fa-circle-chevron-down down"),
     );
     const body = el("div", "inline-drawer-content");
@@ -194,16 +210,6 @@
     body.append(panel, options());
     function draw(selected = prefs().chat, editing = false, notice = "") {
       panel.replaceChildren();
-      if (!window.isSecureContext) {
-        panel.append(
-          el(
-            "p",
-            "tm-status",
-            "Для подключения откройте Таверну через HTTPS или localhost.",
-          ),
-        );
-        return;
-      }
       const picker = profiles(selected),
         list = el("select", "text_pole");
       const status = el("div", "tm-status", notice);
@@ -216,8 +222,45 @@
         chat = input(selected);
       title.maxLength = 60;
       title.placeholder = "Мои истории";
-      chat.placeholder = "-100…";
+      chat.placeholder = "-100…, 123456789 или @channel";
       chat.readOnly = !creating;
+      if (editing && !creating) {
+        const commit = action("Сохранить профиль", () => {
+          const name = title.value.trim();
+          if (!name) {
+            status.textContent = "Введите название профиля";
+            title.focus();
+            return;
+          }
+          save({ profiles: { ...savedProfiles(), [selected]: name } });
+          draw(selected, false, "✓ Профиль сохранён");
+        });
+        commit.classList.add("tm-primary");
+        title.onkeydown = (event) => {
+          if (event.key === "Enter" && !event.isComposing) {
+            event.preventDefault();
+            commit.click();
+          }
+        };
+        panel.append(
+          field("Название профиля", title),
+          field("ID чата", chat),
+          commit,
+          action("Отмена", () => draw()),
+          status,
+        );
+        return;
+      }
+      if (!window.isSecureContext) {
+        panel.append(
+          el(
+            "p",
+            "tm-status",
+            "Для подключения откройте Таверну через HTTPS или localhost.",
+          ),
+        );
+        if (!selected) return;
+      }
       const run = (fn) => async () => {
         const nodes = [...panel.querySelectorAll("button,input,select")].filter(
           (n) => !n.disabled,
@@ -228,7 +271,7 @@
           await fn();
         } catch {
           status.textContent =
-            "Запрос не выполнен. Проверьте сеть, токен, ID группы и доступ бота.";
+            "Запрос не выполнен. Проверьте сеть, токен, ID чата и доступ бота.";
         } finally {
           nodes.forEach((n) => (n.disabled = false));
         }
@@ -241,7 +284,7 @@
           : "○ Бот не подключён",
       );
       panel.append(badge);
-      if (!session)
+      if (!session && window.isSecureContext)
         panel.append(
           field("Токен бота", token),
           el(
@@ -250,17 +293,22 @@
             "Ключ доступен скриптам страницы. Расширение хранит его только до отключения или перезагрузки.",
           ),
         );
-      else
+      else if (session)
         panel.append(
           action("Отключить", () => {
             session = null;
             draw(selected, editing);
           }),
         );
-      if (creating || editing) {
+      if (creating) {
         panel.append(
           field("Название профиля", title),
-          field("ID группы", chat),
+          field("ID чата или @имя канала", chat),
+          el(
+            "p",
+            "tm-muted",
+            "Группа или канал — ID с минусом. Для личного диалога нажмите Start у бота и укажите свой числовой ID без минуса.",
+          ),
         );
         if (Object.keys(savedProfiles()).length)
           panel.append(action("Отмена", () => draw()));
@@ -290,7 +338,10 @@
                   ([k]) => !k.endsWith("@" + selected),
                 ),
               );
+            const chatTypes = { ...prefs().chatTypes };
+            delete chatTypes[selected];
             save({
+              chatTypes,
               profiles,
               groups: without(prefs().groups),
               lastTopics: without(prefs().lastTopics),
@@ -301,18 +352,18 @@
           }),
         );
       }
+      if (!window.isSecureContext) {
+        panel.append(status);
+        return;
+      }
       const connect = action(
-        session && (creating || editing)
-          ? "Сохранить профиль"
-          : "Подключить / проверить",
+        session && creating ? "Сохранить профиль" : "Подключить / проверить",
         run(async () => {
-          const id = chat.value.trim();
-          if (!/^-[1-9]\d+$/.test(id)) {
-            status.textContent = "Укажите ID супергруппы с минусом.";
-            return;
-          }
-          if (creating && savedProfiles()[id]) {
-            status.textContent = "Эта группа уже есть в списке.";
+          const address = chat.value.trim();
+          const byName = /^@[A-Za-z0-9_]{1,32}$/.test(address);
+          if (!byName && !/^-?[1-9]\d*$/.test(address)) {
+            status.textContent =
+              "Укажите числовой ID чата или @имя публичного канала.";
             return;
           }
           const s = session || { token: token.value.trim() };
@@ -322,62 +373,109 @@
             return;
           }
           s.bot = await telegram(s, "getMe");
-          const group = await telegram(s, "getChat", { chat_id: id });
-          if (!group.is_forum || String(group.id) !== id) {
-            status.textContent = "Нужна группа с включёнными темами.";
+          let group;
+          try {
+            group = await telegram(s, "getChat", { chat_id: address });
+          } catch {
+            status.textContent =
+              address.startsWith("-") || byName
+                ? "Не удалось открыть чат. Проверьте ID и доступ бота. В канале дайте боту право публиковать сообщения."
+                : "Откройте диалог с ботом, нажмите Start и проверьте свой числовой ID.";
             return;
           }
+          const id = String(group.id),
+            kind = classify(group);
+          if (
+            !kind ||
+            !Number.isSafeInteger(group.id) ||
+            (!byName && id !== address) ||
+            (byName && kind !== "channel")
+          ) {
+            status.textContent =
+              "Не удалось подтвердить тип или ID чата. Для группы используйте числовой ID.";
+            return;
+          }
+          if (creating && savedProfiles()[id]) {
+            status.textContent = "Этот чат уже есть в списке.";
+            return;
+          }
+          if (kind === "channel") {
+            const member = await telegram(s, "getChatMember", {
+              chat_id: id,
+              user_id: s.bot.id,
+            });
+            if (
+              member.status !== "creator" &&
+              !(member.status === "administrator" && member.can_post_messages)
+            ) {
+              status.textContent =
+                "Дайте боту права администратора канала с разрешением на публикацию сообщений.";
+              return;
+            }
+          }
           session = s;
-          const name = title.value.trim() || group.title || "Группа " + id;
-          save({ chat: id, profiles: { ...savedProfiles(), [id]: name } });
-          draw(id, false, "✓ Подключено · " + (group.title || id));
+          const destination = group.title || group.first_name || id;
+          const name = title.value.trim() || destination;
+          save({
+            chat: id,
+            profiles: { ...savedProfiles(), [id]: name },
+            chatTypes: { ...prefs().chatTypes, [id]: kind },
+          });
+          draw(id, false, "✓ Подключено · " + destination);
         }),
       );
       panel.append(connect, status);
-      if (!session || creating || editing) return;
-      topicsFor(list, selected);
+      if (!session || creating) return;
+      const forum = isForum(selected);
+      panel.append(el("div", "tm-destination", kinds[kindOf(selected)]));
+      if (forum) {
+        topicsFor(list, selected);
+        panel.append(
+          el(
+            "p",
+            "tm-muted",
+            "В нужной теме отправьте команду со своим названием",
+          ),
+          el(
+            "code",
+            "tm-command",
+            "/register@" + session.bot.username + " Название",
+          ),
+          action(
+            "Получить темы",
+            run(async () => {
+              const key = sessionKey(selected),
+                topics = [...(prefs().groups?.[key] || [])];
+              const updates = await telegram(session, "getUpdates", {
+                timeout: 0,
+              });
+              for (const { message: m } of updates) {
+                if (String(m?.chat?.id) !== selected || !m.message_thread_id)
+                  continue;
+                const match = /^\/register@(\w+)\s+(.+)$/i.exec(m.text || "");
+                if (
+                  !match ||
+                  match[1].toLowerCase() !==
+                    session.bot.username.toLowerCase() ||
+                  !match[2].trim()
+                )
+                  continue;
+                const id = String(m.message_thread_id);
+                if (!topics.some((t) => t.id === id))
+                  topics.push({ id, name: match[2].trim().slice(0, 100) });
+              }
+              save({ groups: { ...prefs().groups, [key]: topics } });
+              draw(selected, false, "Тем в профиле · " + topics.length);
+            }),
+          ),
+          field("Проверка темы", list),
+        );
+      }
       panel.append(
-        el(
-          "p",
-          "tm-muted",
-          "В нужной теме отправьте команду со своим названием",
-        ),
-        el(
-          "code",
-          "tm-command",
-          "/register@" + session.bot.username + " Название",
-        ),
-        action(
-          "Получить темы",
-          run(async () => {
-            const key = sessionKey(selected),
-              topics = [...(prefs().groups?.[key] || [])];
-            const updates = await telegram(session, "getUpdates", {
-              timeout: 0,
-            });
-            for (const { message: m } of updates) {
-              if (String(m?.chat?.id) !== selected || !m.message_thread_id)
-                continue;
-              const match = /^\/register@(\w+)\s+(.+)$/i.exec(m.text || "");
-              if (
-                !match ||
-                match[1].toLowerCase() !== session.bot.username.toLowerCase() ||
-                !match[2].trim()
-              )
-                continue;
-              const id = String(m.message_thread_id);
-              if (!topics.some((t) => t.id === id))
-                topics.push({ id, name: match[2].trim().slice(0, 100) });
-            }
-            save({ groups: { ...prefs().groups, [key]: topics } });
-            draw(selected, false, "Тем в профиле · " + topics.length);
-          }),
-        ),
-        field("Проверка темы", list),
         action(
           "Отправить тест в Telegram",
           run(async () => {
-            if (!list.value) {
+            if (forum && !list.value) {
               status.textContent = "Сначала выберите тему";
               return;
             }
@@ -653,7 +751,7 @@
         close.textContent = "Готово";
         save({
           chat,
-          ...(prefs().remember
+          ...(prefs().remember && isForum(chat)
             ? { lastTopics: { ...prefs().lastTopics, [key]: dest } }
             : {}),
           ...(prefs().recall !== false ? { recent } : {}),
@@ -697,18 +795,20 @@
         !ready ||
         busy ||
         sent ||
-        !topic.value ||
+        (isForum(profile.value) && !topic.value) ||
         !editor.textContent.trim() ||
         payload.text.length > 4096;
       close.disabled = x.disabled = busy;
       profile.disabled = busy || sent || !session;
-      topic.disabled = busy || sent || !ready;
+      topic.disabled = busy || sent || !ready || !isForum(profile.value);
       return payload;
     }
     dialog.oncancel = (e) => {
       if (busy) e.preventDefault();
     };
     dialog.oninput = refresh;
+    const topicField = field("Тема Telegram", topic);
+    const destinationType = el("div", "tm-destination");
     const scroll = el("div", "tm-scroll");
     dialog.replaceChildren(header, scroll);
     scroll.append(
@@ -725,7 +825,8 @@
       options(opts, refresh),
       warning,
       field("Профиль Telegram", profile),
-      field("Тема Telegram", topic),
+      destinationType,
+      topicField,
       field("Комментарий · необязательно", note),
       status,
       footer,
@@ -734,7 +835,11 @@
     dialog.showModal();
     refresh();
     function choose() {
-      ready = topicsFor(topic, profile.value) > 0;
+      const id = profile.value;
+      destinationType.textContent = id ? kinds[kindOf(id)] : "";
+      topicField.hidden = !id || !isForum(id);
+      topic.replaceChildren();
+      ready = !!session && !!id && (!isForum(id) || topicsFor(topic, id) > 0);
       status.textContent = !session
         ? "Подключите бота в настройках Tavern Memories."
         : !ready

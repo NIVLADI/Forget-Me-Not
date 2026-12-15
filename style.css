@@ -275,3 +275,8 @@ dialog.tm-dialog[open] {
     font-size: 1.04em;
   }
 }
+.tm-destination {
+  font-size: 0.9em;
+  margin: 6px 0 12px;
+  font-weight: 600;
+}
