@@ -113,7 +113,12 @@
   // Profiles created before 0.4 were always forum supergroups.
   const kindOf = (id) => prefs().chatTypes?.[id] ?? "forum";
   const isForum = (id) => kindOf(id) === "forum";
+  const pending = (id) => kindOf(id) === "pending";
+  const validAddress = (value) =>
+    /^@[A-Za-z0-9_]{1,32}$/.test(value) ||
+    (/^-?[1-9]\d*$/.test(value) && Number.isSafeInteger(Number(value)));
   const kinds = {
+    pending: "○ Чат ещё не проверен",
     forum: "🗂 Группа с темами",
     group: "💬 Обычная группа",
     channel: "📢 Канал",
@@ -145,7 +150,10 @@
     const select = el("select", "text_pole tm-profile");
     for (const [id, title] of Object.entries(savedProfiles()))
       select.add(
-        new Option(title === "Группа " + id ? title : title + " · " + id, id),
+        new Option(
+          title === id || title === "Группа " + id ? title : title + " · " + id,
+          id,
+        ),
       );
     if (!select.length)
       select.add(new Option("Добавьте профиль в настройках", ""));
@@ -177,6 +185,7 @@
     if (
       !s ||
       !savedProfiles()[chat] ||
+      pending(chat) ||
       (isForum(chat)
         ? !prefs().groups?.[sessionKey(chat)]?.some((t) => t.id === topic)
         : !!topic)
@@ -200,7 +209,7 @@
     root.id = "tm-settings";
     const toggle = el("div", "inline-drawer-toggle inline-drawer-header");
     toggle.append(
-      el("b", "", "🪻 Tavern Memories · 0.4.0 α"),
+      el("b", "", "🪻 Tavern Memories · 0.4.1 α"),
       el("div", "inline-drawer-icon fa-solid fa-circle-chevron-down down"),
     );
     const body = el("div", "inline-drawer-content");
@@ -223,20 +232,44 @@
       title.maxLength = 60;
       title.placeholder = "Мои истории";
       chat.placeholder = "-100…, 123456789 или @channel";
-      chat.readOnly = !creating;
-      if (editing && !creating) {
+      chat.readOnly = !creating && !pending(selected);
+      if (editing || creating) {
         const commit = action("Сохранить профиль", () => {
-          const name = title.value.trim();
+          const address = chat.value.trim();
+          if (!validAddress(address)) {
+            status.textContent =
+              "Укажите числовой ID чата или @имя публичного канала.";
+            chat.focus();
+            return;
+          }
+          const profiles = { ...savedProfiles() },
+            chatTypes = { ...prefs().chatTypes };
+          if (
+            Object.keys(profiles).some(
+              (id) =>
+                id !== selected && id.toLowerCase() === address.toLowerCase(),
+            )
+          ) {
+            status.textContent = "Этот чат уже есть в списке.";
+            return;
+          }
+          const name = title.value.trim() || (creating ? address : "");
           if (!name) {
             status.textContent = "Введите название профиля";
             title.focus();
             return;
           }
-          save({ profiles: { ...savedProfiles(), [selected]: name } });
-          draw(selected, false, "✓ Профиль сохранён");
+          if (address !== selected) {
+            delete profiles[selected];
+            delete chatTypes[selected];
+            chatTypes[address] = "pending";
+          }
+          profiles[address] = name;
+          save({ profiles, chatTypes, chat: address });
+          draw(address, false, "✓ Профиль сохранён");
         });
         commit.classList.add("tm-primary");
-        title.onkeydown = (event) => {
+        chat.onkeydown = title.onkeydown = (event) => {
           if (event.key === "Enter" && !event.isComposing) {
             event.preventDefault();
             commit.click();
@@ -244,9 +277,20 @@
         };
         panel.append(
           field("Название профиля", title),
-          field("ID чата", chat),
+          field(chat.readOnly ? "ID чата" : "ID чата или @имя канала", chat),
+          ...(!chat.readOnly
+            ? [
+                el(
+                  "p",
+                  "tm-muted",
+                  "Группа или канал — ID с минусом. Для личного диалога укажите свой ID без минуса. Бота можно подключить позже.",
+                ),
+              ]
+            : []),
           commit,
-          action("Отмена", () => draw()),
+          ...(Object.keys(savedProfiles()).length
+            ? [action("Отмена", () => draw())]
+            : []),
           status,
         );
         return;
@@ -300,19 +344,7 @@
             draw(selected, editing);
           }),
         );
-      if (creating) {
-        panel.append(
-          field("Название профиля", title),
-          field("ID чата или @имя канала", chat),
-          el(
-            "p",
-            "tm-muted",
-            "Группа или канал — ID с минусом. Для личного диалога нажмите Start у бота и укажите свой числовой ID без минуса.",
-          ),
-        );
-        if (Object.keys(savedProfiles()).length)
-          panel.append(action("Отмена", () => draw()));
-      } else {
+      {
         picker.onchange = () => {
           save({ chat: picker.value });
           draw();
@@ -357,7 +389,7 @@
         return;
       }
       const connect = action(
-        session && creating ? "Сохранить профиль" : "Подключить / проверить",
+        "Подключить / проверить",
         run(async () => {
           const address = chat.value.trim();
           const byName = /^@[A-Za-z0-9_]{1,32}$/.test(address);
@@ -395,7 +427,7 @@
               "Не удалось подтвердить тип или ID чата. Для группы используйте числовой ID.";
             return;
           }
-          if (creating && savedProfiles()[id]) {
+          if (id !== selected && savedProfiles()[id]) {
             status.textContent = "Этот чат уже есть в списке.";
             return;
           }
@@ -415,17 +447,36 @@
           }
           session = s;
           const destination = group.title || group.first_name || id;
-          const name = title.value.trim() || destination;
+          const name =
+            title.value.trim() === address
+              ? destination
+              : title.value.trim() || destination;
+          const profiles = { ...savedProfiles() },
+            chatTypes = { ...prefs().chatTypes };
+          if (id !== selected) {
+            delete profiles[selected];
+            delete chatTypes[selected];
+          }
           save({
             chat: id,
-            profiles: { ...savedProfiles(), [id]: name },
-            chatTypes: { ...prefs().chatTypes, [id]: kind },
+            profiles: { ...profiles, [id]: name },
+            chatTypes: { ...chatTypes, [id]: kind },
           });
           draw(id, false, "✓ Подключено · " + destination);
         }),
       );
       panel.append(connect, status);
-      if (!session || creating) return;
+      if (pending(selected)) {
+        panel.append(
+          el(
+            "p",
+            "tm-muted",
+            "Чат ещё не проверен. Для отправки нажмите «Подключить / проверить».",
+          ),
+        );
+        return;
+      }
+      if (!session) return;
       const forum = isForum(selected);
       panel.append(el("div", "tm-destination", kinds[kindOf(selected)]));
       if (forum) {
@@ -839,12 +890,18 @@
       destinationType.textContent = id ? kinds[kindOf(id)] : "";
       topicField.hidden = !id || !isForum(id);
       topic.replaceChildren();
-      ready = !!session && !!id && (!isForum(id) || topicsFor(topic, id) > 0);
+      ready =
+        !!session &&
+        !!id &&
+        !pending(id) &&
+        (!isForum(id) || topicsFor(topic, id) > 0);
       status.textContent = !session
         ? "Подключите бота в настройках Tavern Memories."
-        : !ready
-          ? "Зарегистрируйте темы этого профиля в настройках."
-          : "";
+        : pending(id)
+          ? "В настройках профиля нажмите «Подключить / проверить»."
+          : !ready
+            ? "Зарегистрируйте темы этого профиля в настройках."
+            : "";
       refresh();
     }
     profile.onchange = choose;

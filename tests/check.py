@@ -90,6 +90,7 @@ with sync_playwright() as pw:
  loc('input[placeholder="Мои истории"]').fill('Second')
  loc('input[placeholder^="-100…"]').fill('-10002')
  press('Сохранить профиль')
+ press('Подключить / проверить')
  press('Получить темы')
  loc('#tm-settings select').last.select_option('9')
  assert loc('#tm-settings select').last.locator('option').count()==3
@@ -149,15 +150,43 @@ with sync_playwright() as pw:
  press('Отключить')
  assert loc('input[type=password]').input_value()==''
  boot({})
- loc('input[placeholder^="-100…"]').fill('-10002')
+ before=len(requests)
+ title.fill('Первый')
+ address=loc('input[placeholder^="-100…"]')
+ address.fill('-10002')
+ press('Сохранить профиль')
+ press('＋ Создать')
+ title.fill('ГЕИ')
+ address.fill('-10003')
+ press('Сохранить профиль')
+ assert len(requests)==before
+ data=page.evaluate('p.tavernMemories')
+ assert data['profiles']=={'-10002':'Первый','-10003':'ГЕИ'}
+ boot(data)
+ assert loc('#tm-settings .tm-profile').input_value()=='-10003'
+ press('Изменить')
+ title.fill('ГЕИ 2')
+ press('Сохранить профиль')
+ assert len(requests)==before
+ loc('#tm-settings .tm-profile').select_option('-10002')
  connect()
+ select()
+ profile.select_option('-10003')
+ assert loc('dialog .tm-primary').is_disabled()
+ press('Отмена')
+ loc('#tm-settings .tm-profile').select_option('-10003')
+ page.once('dialog',lambda dialog:dialog.accept())
+ press('Удалить')
  press('Получить темы')
  loc('#tm-settings select').last.select_option('5')
  before=sum(u.endswith('/getUpdates') for u in requests)
  def create(address):
   press('＋ Создать')
   loc('input[placeholder^="-100…"]').fill(address)
+  count=len(requests)
   press('Сохранить профиль')
+  assert len(requests)==count
+  press('Подключить / проверить')
  for address,cid in [('-23','-23'),('-10003','-10003'),('@public','-10004'),('-10005','-10005'),('245','245')]:
   create(address)
   page.get_by_text('✓ Подключено',exact=False).wait_for()
@@ -179,7 +208,8 @@ with sync_playwright() as pw:
  assert sum(u.endswith('/getUpdates') for u in requests)==before
  create('-10006')
  page.get_by_text('Дайте боту права',exact=False).wait_for()
- assert '-10006' not in page.evaluate('p.tavernMemories.profiles')
+ assert page.evaluate('p.tavernMemories.chatTypes["-10006"]')=='pending'
+ loc('#tm-settings .tm-profile').select_option('245')
  boot(page.evaluate('p.tavernMemories'))
  connect()
  select()
