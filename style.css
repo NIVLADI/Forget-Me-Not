@@ -280,3 +280,24 @@ dialog.tm-dialog[open] {
   margin: 6px 0 12px;
   font-weight: 600;
 }
+.tm-settings .tm-options {
+  border: 1px solid var(--SmartThemeBorderColor, #78658d);
+  margin: 12px 0;
+  padding: 14px;
+}
+.tm-settings .tm-options > b {
+  font-size: 1em;
+  margin-bottom: 9px;
+}
+.tm-settings .tm-rule {
+  border: none;
+  border-top: 1px solid var(--SmartThemeBorderColor, #78658d);
+  margin: 15px 0;
+}
+.tm-settings .tm-check[hidden] {
+  display: none !important;
+}
+.tm-settings .tm-check {
+  line-height: 1.35;
+  padding: 4px 0;
+}

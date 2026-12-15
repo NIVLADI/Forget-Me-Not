@@ -216,6 +216,39 @@ with sync_playwright() as pw:
  assert not topic.is_visible()
  profile.select_option('-23')
  assert send()['chat_id']=='-23'
+ # Opt in only after a successful connection. An ordinary session leaves no token.
+ assert 'botToken' not in page.evaluate('p.tavernMemories')
+ assert loc('#tm-settings .tm-behavior input').count()==2
+ assert loc('#tm-settings .tm-options:not(.tm-connection):not(.tm-behavior) input').count()==5
+ press('Отключить')
+ setting('#tm-settings','Запомнить токен в SillyTavern')
+ fail.append(True)
+ loc('input[type=password]').fill('123:FAKE_TEST')
+ press('Подключить / проверить')
+ page.get_by_text('Запрос не выполнен',exact=False).wait_for()
+ assert 'botToken' not in page.evaluate('p.tavernMemories')
+ fail.clear()
+ connect()
+ saved=page.evaluate('p.tavernMemories')
+ assert saved['autoConnect'] and saved['botToken']=='123:FAKE_TEST'
+ assert 'FAKE_TEST' not in page.evaluate('JSON.stringify([localStorage,sessionStorage,p.tavernMemories.profiles])')
+ count=len(requests)
+ boot(saved)
+ loc('.tm-badge').get_by_text('@ExampleBot',exact=False).wait_for()
+ assert len(requests)==count+1 and requests[-1].endswith('/getMe')
+ press('Отключить')
+ data=page.evaluate('p.tavernMemories')
+ assert data['botToken']==saved['botToken'] and not data['autoConnect']
+ boot(data)
+ assert loc('input[type=password]').input_value()==''
+ press('Подключить / проверить')
+ loc('.tm-badge').get_by_text('@ExampleBot',exact=False).wait_for()
+ press('Удалить токен')
+ data=page.evaluate('p.tavernMemories')
+ assert data['profiles']==saved['profiles'] and 'botToken' not in data
+ count=len(requests)
+ boot(data)
+ assert loc('input[type=password]').input_value()=='' and len(requests)==count
  assert not errors,errors
  print('Chromium OK')
  b.close()

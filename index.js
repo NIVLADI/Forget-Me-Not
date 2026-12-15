@@ -56,10 +56,12 @@
   }
   function options(local, refresh) {
     const group = el("div", "tm-options");
-    group.append(el("b", "", "Оформление"));
+    group.append(el("b", "", "Оформление цитаты"));
+    const behavior = el("div", "tm-options tm-behavior");
+    behavior.append(el("b", "", "Настройки расширения"));
     for (const [k, name] of Object.entries(labels)) {
       if (local && !flags.includes(k)) continue;
-      group.append(
+      (flags.includes(k) ? group : behavior).append(
         check(name, (local || prefs())[k] ?? defaults[k], (v) => {
           if (local) {
             local[k] = v;
@@ -80,7 +82,10 @@
         }),
       );
     }
-    return group;
+    if (local) return group;
+    const blocks = document.createDocumentFragment();
+    blocks.append(group, behavior);
+    return blocks;
   }
   let session = null;
   async function api(url, body) {
@@ -209,16 +214,34 @@
     root.id = "tm-settings";
     const toggle = el("div", "inline-drawer-toggle inline-drawer-header");
     toggle.append(
-      el("b", "", "🪻 Tavern Memories · 0.4.1 α"),
+      el("b", "", "🪻 Tavern Memories · 0.5.0 α"),
       el("div", "inline-drawer-icon fa-solid fa-circle-chevron-down down"),
     );
     const body = el("div", "inline-drawer-content");
     root.append(toggle, body);
     host.append(root);
-    const panel = el("div");
+    const panel = el("div", "tm-options tm-connection");
+    let restoring = false;
+    const stored = () => prefs().botToken || "";
+    function forget() {
+      session = null;
+      delete prefs().botToken;
+      save({ autoConnect: false });
+      draw(prefs().chat, false, "Токен удалён из настроек");
+    }
     body.append(panel, options());
     function draw(selected = prefs().chat, editing = false, notice = "") {
-      panel.replaceChildren();
+      panel.replaceChildren(el("b", "", "Telegram"));
+      if (restoring) {
+        panel.append(
+          el("div", "tm-status", "Проверяем сохранённый токен…"),
+          action("Отмена", () => {
+            restoring = false;
+            draw();
+          }),
+        );
+        return;
+      }
       const picker = profiles(selected),
         list = el("select", "text_pole");
       const status = el("div", "tm-status", notice);
@@ -226,7 +249,11 @@
       const token = input();
       token.type = "password";
       token.autocomplete = "new-password";
+      let rememberToken = !!stored();
+      let reconnect = stored() ? !!prefs().autoConnect : true;
       const creating = !selected;
+      if (creating && stored() && !Object.keys(savedProfiles()).length)
+        panel.append(action("Удалить токен", forget));
       const title = input(savedProfiles()[selected] || ""),
         chat = input(selected);
       title.maxLength = 60;
@@ -324,26 +351,65 @@
         "div",
         "tm-badge",
         session
-          ? "● @" + session.bot.username + " · подключён до перезагрузки"
+          ? "● @" + session.bot.username + " · подключён"
           : "○ Бот не подключён",
       );
       panel.append(badge);
-      if (!session && window.isSecureContext)
-        panel.append(
-          field("Токен бота", token),
-          el(
-            "p",
-            "tm-muted",
-            "Ключ доступен скриптам страницы. Расширение хранит его только до отключения или перезагрузки.",
-          ),
-        );
-      else if (session)
+      if (!session && window.isSecureContext) {
+        if (stored()) token.placeholder = "Сохранён · введите новый для замены";
+        panel.append(field("Токен бота", token));
+      } else if (session) {
         panel.append(
           action("Отключить", () => {
             session = null;
-            draw(selected, editing);
+            if (stored()) save({ autoConnect: false });
+            draw(
+              selected,
+              false,
+              stored()
+                ? "Токен сохранён. Автоподключение выключено."
+                : "Бот отключён",
+            );
           }),
         );
+      }
+      if (stored()) {
+        panel.append(
+          el(
+            "div",
+            "tm-muted",
+            "Токен сохранён без шифрования в настройках SillyTavern.",
+          ),
+          check("Подключаться автоматически", reconnect, (v) => {
+            reconnect = v;
+            save({ autoConnect: v });
+          }),
+          action("Удалить токен", forget),
+        );
+      } else if (window.isSecureContext) {
+        const auto = check("Подключаться автоматически", true, (v) => {
+          reconnect = v;
+        });
+        auto.hidden = true;
+        const remember = check("Запомнить токен в SillyTavern", false, (v) => {
+          rememberToken = v;
+          auto.hidden = !v;
+          if (v && session) {
+            save({ botToken: session.token, autoConnect: reconnect });
+            draw(selected, false, "Токен сохранён");
+          }
+        });
+        panel.append(
+          remember,
+          auto,
+          el(
+            "p",
+            "tm-muted",
+            "При сохранении токен попадёт в settings.json без шифрования. Другие расширения смогут его прочитать.",
+          ),
+        );
+      }
+      panel.append(el("hr", "tm-rule"), el("b", "", "Профиль и отправка"));
       {
         picker.onchange = () => {
           save({ chat: picker.value });
@@ -398,7 +464,7 @@
               "Укажите числовой ID чата или @имя публичного канала.";
             return;
           }
-          const s = session || { token: token.value.trim() };
+          const s = session || { token: token.value.trim() || stored() };
           token.value = "";
           if (!/^\d+:[\w-]+$/.test(s.token)) {
             status.textContent = "Проверьте формат токена.";
@@ -458,6 +524,9 @@
             delete chatTypes[selected];
           }
           save({
+            ...(rememberToken
+              ? { botToken: s.token, autoConnect: reconnect }
+              : {}),
             chat: id,
             profiles: { ...profiles, [id]: name },
             chatTypes: { ...chatTypes, [id]: kind },
@@ -540,6 +609,31 @@
       );
     }
     syncSettings = () => draw();
+    if (
+      window.isSecureContext &&
+      prefs().autoConnect &&
+      /^\d+:[\w-]+$/.test(stored())
+    ) {
+      restoring = true;
+      const candidate = { token: stored() };
+      telegram(candidate, "getMe")
+        .then((bot) => {
+          if (!restoring || candidate.token !== stored()) return;
+          session = { ...candidate, bot };
+        })
+        .catch(() => {})
+        .finally(() => {
+          if (!restoring) return;
+          restoring = false;
+          draw(
+            prefs().chat,
+            false,
+            session
+              ? ""
+              : "Автоподключение не удалось. Проверьте сеть или замените токен.",
+          );
+        });
+    }
     draw();
   }
   // Take only text and supported emphasis from the visible message. Never reuse chat HTML.
@@ -757,7 +851,7 @@
     const persona = input((msg?.is_user ? name : "") || context.name1 || "");
     const opts = {
       ...defaults,
-      ...prefs(),
+      ...Object.fromEntries(flags.map((k) => [k, prefs()[k] ?? defaults[k]])),
       ...(prefs().recall !== false ? prefs().recent : {}),
     };
     const profile = profiles(prefs().chat);
