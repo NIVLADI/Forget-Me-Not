@@ -853,5 +853,23 @@ with sync_playwright() as pw:
   assert 'А🪻Б' in t and not any(k in t for k in ['⟡','P.S.','Заметка','№','Личная запись','На полях','✧₊⁺','Кому:','От:','REC']), (ident,t)
  press('Отмена')
  assert not errors,errors
+ story('custom')
+ select()
+ note=loc('dialog textarea:not(.tm-signature)')
+ note.fill('Сохранить заметку')
+ press('Сброс настроек чата')
+ press('Вернуть исходные имена')
+ assert names.first.input_value()=='Wyatt' and names.last.input_value()=='Liana'
+ assert topic.input_value()=='9'
+ names.first.fill('Новое имя')
+ before=page.evaluate('p.tavernMemories.stories')
+ press('Сброс настроек чата')
+ page.once('dialog',lambda d:d.accept())
+ press('Сбросить настройки этого чата')
+ assert names.first.input_value()=='Wyatt' and topic.input_value()==''
+ assert note.input_value()=='Сохранить заметку'
+ assert page.evaluate('p.tavernMemories.stories')=={k:v for k,v in before.items() if not k.endswith('"custom"]')}
+ press('Отмена')
+ assert not errors,errors
  print('Chromium OK')
  b.close()

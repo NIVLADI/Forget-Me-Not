@@ -575,7 +575,7 @@ dialog.tm-dialog.tm-decor {
   height: 23px;
   pointer-events: none;
 }
-.tm-dialog .tm-header :is(.tm-x, .tm-gear) {
+.tm-dialog .tm-header :is(.tm-x, .tm-gear, .tm-reset) {
   width: 44px;
   height: 44px;
   min-width: 44px;
@@ -589,7 +589,7 @@ dialog.tm-dialog.tm-decor {
   box-sizing: border-box;
   cursor: pointer;
 }
-.tm-dialog.tm-decor .tm-header :is(.tm-x, .tm-gear) {
+.tm-dialog.tm-decor .tm-header :is(.tm-x, .tm-gear, .tm-reset) {
   border-radius: 50%;
   background: #06131dd9;
   color: white;
@@ -971,3 +971,14 @@ dialog.tm-dialog.tm-fast .tm-status {
 }
 .tm-fast .tm-status > div { overflow:hidden; white-space:nowrap; text-overflow:ellipsis; }
 .tm-fast .tm-status .tm-abort { grid-column:2; grid-row:1/3; margin:0; width:auto; }
+
+.tm-reset-panel:not([hidden]) {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding: 8px 12px;
+}
+.tm-reset-panel .tm-action { flex: 1 1 auto; min-height: 44px; }
+@container (max-width: 430px) {
+  .tm-decor .tm-header:has(.tm-reset) .tm-heading { margin-top: 20px; }
+}

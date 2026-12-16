@@ -684,7 +684,7 @@
     root.id = "tm-settings";
     const toggle = el("div", "inline-drawer-toggle inline-drawer-header");
     toggle.append(
-      el("b", "", "🪻 Tavern Memories · 0.17.0 α"),
+      el("b", "", "🪻 Tavern Memories · 0.17.1 α"),
       el("div", "inline-drawer-icon fa-solid fa-circle-chevron-down down"),
     );
     const body = el("div", "inline-drawer-content");
@@ -2161,7 +2161,7 @@
     if (!a.isConnected) return;
     const context = ctx();
     const story = storyKey(context);
-    const remembered = story ? prefs().stories?.[story] : null;
+    let remembered = story ? prefs().stories?.[story] : null;
     const route = () => session && remembered?.routes?.[session.bot.id];
     const id = m.getAttribute("mesid") ?? "";
     const msg = id !== "" ? context.chat[Number(id)] : null;
@@ -2186,6 +2186,7 @@
         : name || msg?.name || context.name2 || "",
     );
     const persona = input((msg?.is_user ? name : "") || context.name1 || "");
+    const originalNames = [author.value, persona.value];
     for (const [field, key] of [[author, "characterAlias"], [persona, "personaAlias"]]) {
       const original = field.value;
       if (remembered?.[key]) field.value = remembered[key];
@@ -2261,6 +2262,18 @@
     icon.setAttribute("aria-hidden", "true");
     gear.append(icon);
     const controls = el("div", "tm-controls");
+    const reset = action("↺", () => {
+      if (resetPanel.hidden) {
+        resetPanel.hidden = false;
+        reset.setAttribute("aria-expanded", "true");
+        resetPanel.querySelector("button").focus();
+      } else closeReset();
+    });
+    reset.classList.add("tm-reset");
+    reset.title = "Сброс настроек чата";
+    reset.setAttribute("aria-label", reset.title);
+    reset.setAttribute("aria-expanded", "false");
+    if (story) controls.append(reset);
     controls.append(gear, x);
     const settingsPage = el("div", "tm-settings tm-scroll tm-settings-page");
     const back = action("← К цитате", returnToQuote);
@@ -2316,6 +2329,8 @@
     };
     function openSettings() {
       if (inSettings || busy || delivered || !sharedSettings) return;
+      resetPanel.hidden = true;
+      reset.setAttribute("aria-expanded", "false");
       scrollPosition = scroll.scrollTop;
       originalChat = prefs().chat;
       originalBot = session?.bot.id;
@@ -2651,7 +2666,7 @@
           status.dataset.hint = String(!!hint);
         }
       }
-      gear.disabled = busy || delivered > 0;
+      reset.disabled = gear.disabled = busy || delivered > 0;
       close.disabled = x.disabled = busy;
       template.disabled = locked;
       profile.disabled = locked || sent || !session;
@@ -2659,6 +2674,11 @@
       return pieces;
     }
     dialog.oncancel = (e) => {
+      if (!resetPanel.hidden) {
+        e.preventDefault();
+        closeReset();
+        return;
+      }
       if (busy || inSettings) e.preventDefault();
       if (inSettings) returnToQuote();
     };
@@ -2668,7 +2688,49 @@
     const topicField = field("Тема Telegram", topic);
     const destinationType = el("div", "tm-destination");
     const scroll = el("div", "tm-scroll");
-    dialog.replaceChildren(header, scroll);
+    const resetPanel = el("div", "tm-reset-panel");
+    resetPanel.hidden = true;
+    function closeReset() {
+      resetPanel.hidden = true;
+      reset.setAttribute("aria-expanded", "false");
+      reset.focus();
+    }
+    function resetChat(all) {
+      if (!story || busy || delivered || storyKey(ctx()) !== story) return;
+      if (all && !confirm("Сбросить имена, профиль и тему Telegram, шаблон, оформление и постоянный комментарий для этого чата?")) return;
+      const stories = { ...prefs().stories };
+      if (all) delete stories[story];
+      else if (stories[story]) {
+        const { characterAlias, personaAlias, ...rest } = stories[story];
+        stories[story] = rest;
+      }
+      save({ stories });
+      remembered = stories[story];
+      [author.value, persona.value] = originalNames;
+      closeReset();
+      if (all) {
+        template.value = findTemplate(prefs().defaultTemplate).id;
+        signature.value = "";
+        includeSignature = false;
+        signatureToggle.querySelector("input").checked = false;
+        signatureField.hidden = true;
+        for (const key of flags) {
+          opts[key] = prefs()[key] ?? defaults[key];
+          scroll.querySelector('[data-option="' + key + '"] input').checked = opts[key];
+        }
+        const fresh = storyProfiles();
+        const value = fresh.value;
+        profile.replaceChildren(...fresh.children);
+        profile.value = value;
+        attempted = false;
+        choose();
+      } else refresh();
+    }
+    resetPanel.append(
+      action("Вернуть исходные имена", () => resetChat(false)),
+      action("Сбросить настройки этого чата", () => resetChat(true)),
+    );
+    dialog.replaceChildren(header, resetPanel, scroll);
     scroll.append(
       names,
       area,
