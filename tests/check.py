@@ -1,6 +1,7 @@
 """Offline UI regression test. Run with Python, Playwright and Chromium."""
 from playwright.sync_api import sync_playwright
 import shutil,time
+reject=[]
 updates=[]
 html="""<meta charset=utf-8><div id=extensions_settings2></div>
 <div id=chat><div class=mes mesid=0><span class=name_text>Wyatt</span>
@@ -27,7 +28,7 @@ with sync_playwright() as pw:
    "getChatMember":{"status":"administrator","can_post_messages":cid!=-10006},
    "getUpdates":updates+[{"message":{"from":{"id":245,"is_bot":False},"message_id":100+i,"date":int(time.time())-300,"chat":{"id":-10002},"message_thread_id":i,"text":"/register@"+name+" Тема"}} for i,name in [(5,"ExampleBot"),(6,"OtherBot"),(9,"ExampleBot")]]}
   if method=="sendMessage":sent.append(req.post_data_json)
-  result={"ok":not fail,"result":answer.get(method,True)}
+  result={"ok":not fail and not (method=="sendMessage" and len(sent) in reject),"result":answer.get(method,True)}
   route.fulfill(json=result,headers={"Access-Control-Allow-Origin":"*"})
  page.route("**/*",mock)
  loc=page.locator
@@ -118,8 +119,37 @@ with sync_playwright() as pw:
  assert d['chat_id']=='-10001' and d['message_thread_id']==5
  select()
  loc('.tm-editor').fill('x'*4097)
- assert loc('.tm-primary').is_disabled()
- press('Отмена')
+ loc('.tm-preview summary').click()
+ assert loc('.tm-bubble').count()==2
+ assert loc('.tm-primary').is_enabled()
+ before=len(sent)
+ page.once('dialog',lambda d:d.dismiss())
+ press('Разделить и отправить')
+ assert len(sent)==before
+ loc('.tm-editor').fill('x')
+ prefix=len(loc('.tm-bubble').text_content())-1
+ loc('.tm-editor').fill('🪻'*(4096-prefix))
+ assert loc('.tm-count').text_content()=='4096 / 4096'
+ assert loc('.tm-bubble').count()==1
+ loc('.tm-editor').evaluate("""e=>{e.innerHTML='<em>'+ 'я'.repeat(4095)+'👩‍🌾'+'б'.repeat(125)+'</em>';e.dispatchEvent(new Event('input',{bubbles:true}))}""")
+ setting('dialog','Сохранять форматирование')
+ loc('dialog textarea').fill('<img src=x> Моя заметка')
+ assert not loc('.tm-bubble img').count()
+ expected=loc('.tm-bubble').all_text_contents()
+ assert len(expected)==2 and max(map(len,expected))<=4096
+ assert '👩‍🌾' in expected[1] and expected[1].endswith('Моя заметка')
+ reject.append(before+2)
+ page.once('dialog',lambda d:d.accept())
+ press('Разделить и отправить')
+ page.get_by_text('Подтверждено 1 из 2',exact=False).wait_for(timeout=7000)
+ assert loc('dialog textarea').is_disabled()
+ page.once('dialog',lambda d:d.accept())
+ press('Продолжить с части 2')
+ press('Готово')
+ assert [x['text'] for x in sent[before:]]==[expected[0],expected[1],expected[1]]
+ for item in sent[before:]:
+  assert any(t=='italic' and len(v)>100 for t,v in spans(item))
+  assert item['message_thread_id']==5
  select()
  profile.select_option('-10002')
  topic.select_option('5')

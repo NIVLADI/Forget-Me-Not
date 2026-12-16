@@ -620,7 +620,7 @@
     root.id = "tm-settings";
     const toggle = el("div", "inline-drawer-toggle inline-drawer-header");
     toggle.append(
-      el("b", "", "🪻 Tavern Memories · 0.8.0 α"),
+      el("b", "", "🪻 Tavern Memories · 0.9.0 α"),
       el("div", "inline-drawer-icon fa-solid fa-circle-chevron-down down"),
     );
     const body = el("div", "inline-drawer-content");
@@ -1201,6 +1201,98 @@
     }
     return { text, entities };
   }
+  // Message length is in Unicode code points. Entity offsets stay in UTF-16.
+  const limit = 4096;
+  const size = (text) => Array.from(text).length;
+  function splitMessage(payload) {
+    const { text, entities } = payload;
+    if (size(text) <= limit) return [payload];
+    const pieces = [];
+    const segmenter =
+      typeof Intl.Segmenter === "function"
+        ? new Intl.Segmenter(undefined, { granularity: "grapheme" })
+        : null;
+    const noteStart = text.lastIndexOf("\n\n💌 Заметка\n");
+    let start = 0;
+    while (start < text.length) {
+      // A bounded window keeps very long pastes linear.
+      const windowText = text.slice(start, start + limit * 2 + 2);
+      let chunk = Array.from(windowText).slice(0, limit).join("");
+      if (start + chunk.length < text.length) {
+        // Keep a short note together when its heading would fall at the end.
+        if (
+          noteStart > start &&
+          noteStart < start + chunk.length &&
+          size(text.slice(noteStart)) <= limit
+        ) {
+          chunk = text.slice(start, noteStart);
+        } else {
+          const floor = Math.floor(chunk.length * 0.65);
+          const breaks = [/\n\n+/g, /\n/g, /[.!?…][»”"]?\s+/gu, /\s+/gu];
+          for (const pattern of breaks) {
+            let at = 0;
+            for (const m of chunk.matchAll(pattern)) at = m.index + m[0].length;
+            if (at >= floor) {
+              chunk = chunk.slice(0, at);
+              break;
+            }
+          }
+        }
+        if (segmenter) {
+          const boundary = segmenter
+            .segment(windowText)
+            .containing(chunk.length)?.index;
+          if (boundary) chunk = chunk.slice(0, boundary);
+        }
+      }
+      const end = start + chunk.length;
+      const left = start + chunk.length - chunk.trimStart().length;
+      const right = start + chunk.trimEnd().length;
+      if (right > left) {
+        const clipped = [];
+        for (const e of entities) {
+          const a = Math.max(left, e.offset),
+            b = Math.min(right, e.offset + e.length);
+          if (a < b)
+            clipped.push({ type: e.type, offset: a - left, length: b - a });
+        }
+        pieces.push({ text: text.slice(left, right), entities: clipped });
+      }
+      start = end;
+    }
+    return pieces;
+  }
+  function previewMessage({ text, entities }) {
+    const bubble = el("div", "tm-bubble");
+    const events = new Map([
+      [0, []],
+      [text.length, []],
+    ]);
+    for (const { type, offset, length } of entities) {
+      for (const [pos, delta] of [
+        [offset, 1],
+        [offset + length, -1],
+      ]) {
+        if (!events.has(pos)) events.set(pos, []);
+        events.get(pos).push([type, delta]);
+      }
+    }
+    const marks = { bold: 0, italic: 0, blockquote: 0 };
+    const block = el("span", "tm-quoted");
+    let last = 0;
+    for (const pos of [...events.keys()].sort((a, b) => a - b)) {
+      if (pos > last) {
+        const run = el("span", "", text.slice(last, pos));
+        if (marks.bold) run.style.fontWeight = "bold";
+        if (marks.italic) run.style.fontStyle = "italic";
+        if (marks.blockquote && !block.parentNode) bubble.append(block);
+        (marks.blockquote ? block : bubble).append(run);
+      }
+      for (const [type, delta] of events.get(pos)) marks[type] += delta;
+      last = pos;
+    }
+    return bubble;
+  }
   const dialog = el("dialog", "tm-dialog");
   let saved = null;
   const button = action("🪻", () => {
@@ -1339,19 +1431,77 @@
       status = el("div", "tm-status"),
       warning = el("div", "tm-muted");
     status.setAttribute("role", "status");
+    const preview = el("details", "tm-preview"),
+      summary = el("summary"),
+      bubbles = el("div", "tm-bubbles");
+    const meter = el("progress", "tm-meter");
+    meter.max = limit;
+    meter.setAttribute("aria-label", "Заполнение сообщения");
+    preview.append(summary, bubbles);
+    let delivered = 0,
+      pieces = [];
+    function paintPreview() {
+      if (!preview.open) return;
+      const items = [];
+      pieces.forEach((piece, i) => {
+        if (pieces.length > 1)
+          items.push(
+            el(
+              "div",
+              "tm-part",
+              "Часть " +
+                (i + 1) +
+                " из " +
+                pieces.length +
+                " · " +
+                size(piece.text) +
+                " / " +
+                limit,
+            ),
+          );
+        items.push(previewMessage(piece));
+      });
+      bubbles.replaceChildren(...items);
+    }
+    preview.ontoggle = paintPreview;
     const send = action("Отправить в Telegram", async () => {
       if (send.disabled || busy || sent) return;
-      const payload = refresh(),
+      const batch = refresh(),
         dest = topic.value,
         chat = profile.value,
         key = sessionKey(chat),
         recent = Object.fromEntries(flags.map((k) => [k, opts[k]]));
+      if (
+        batch.length > 1 &&
+        !confirm(
+          delivered
+            ? "Telegram не подтвердил часть " +
+                (delivered + 1) +
+                ". Проверь чат, чтобы не создать дубль. Продолжить с этой части?"
+            : "Отправить цитату по частям? Сообщений в Telegram — " +
+                batch.length +
+                ".",
+        )
+      )
+        return;
       busy = true;
       refresh();
       status.textContent = "Отправляем…";
       const sound = prepareChime();
       try {
-        await sendTo(chat, dest, payload);
+        while (delivered < batch.length) {
+          if (batch.length > 1)
+            status.textContent =
+              "Отправляем часть " +
+              (delivered + 1) +
+              " из " +
+              batch.length +
+              "…";
+          await sendTo(chat, dest, batch[delivered]);
+          delivered++;
+          if (delivered < batch.length)
+            await new Promise((resolve) => setTimeout(resolve, 1100));
+        }
         chime(sound);
         sent = true;
         status.textContent = "✓ Момент сохранён в Telegram";
@@ -1365,8 +1515,13 @@
         });
         syncSettings();
       } catch {
-        status.textContent =
-          "Нет подтверждения. Проверьте тему в Telegram перед повтором.";
+        status.textContent = delivered
+          ? "Подтверждено " +
+            delivered +
+            " из " +
+            batch.length +
+            ". Проверь чат перед повтором. Уже подтверждённые части не отправятся повторно."
+          : "Нет подтверждения. Проверьте тему в Telegram перед повтором.";
       } finally {
         busy = false;
         refresh();
@@ -1396,19 +1551,51 @@
       ]
         .filter(Boolean)
         .join(" · ");
-      count.textContent = payload.text.length + " / 4096";
-      count.classList.toggle("tm-over", payload.text.length > 4096);
+      const total = size(payload.text);
+      pieces = splitMessage(payload);
+      count.textContent =
+        total +
+        " / " +
+        limit +
+        (total > limit
+          ? " · сверх лимита " + (total - limit) + " · частей " + pieces.length
+          : "");
+      count.classList.toggle("tm-over", total > limit);
+      count.classList.toggle("tm-near", total >= limit * 0.9 && total <= limit);
+      meter.value = Math.min(total, limit);
+      summary.textContent =
+        "Предпросмотр · " +
+        total +
+        " / " +
+        limit +
+        (pieces.length > 1 ? " · частей " + pieces.length : "");
+      paintPreview();
+      send.textContent = sent
+        ? "Отправлено"
+        : busy
+          ? "Отправляем…"
+          : delivered
+            ? "Продолжить с части " + (delivered + 1)
+            : pieces.length > 1
+              ? "Разделить и отправить"
+              : "Отправить в Telegram";
+      const locked = busy || delivered > 0;
+      for (const control of scroll.querySelectorAll("input,textarea"))
+        control.disabled = locked;
+      if (editor.contentEditable !== String(!locked))
+        editor.contentEditable = String(!locked);
+      if (delivered && !sent) close.textContent = "Закрыть";
       send.disabled =
         !ready ||
         busy ||
         sent ||
         (isForum(profile.value) && !topic.value) ||
         !editor.textContent.trim() ||
-        payload.text.length > 4096;
+        !pieces.length;
       close.disabled = x.disabled = busy;
-      profile.disabled = busy || sent || !session;
-      topic.disabled = busy || sent || !ready || !isForum(profile.value);
-      return payload;
+      profile.disabled = locked || sent || !session;
+      topic.disabled = locked || sent || !ready || !isForum(profile.value);
+      return pieces;
     }
     dialog.oncancel = (e) => {
       if (busy) e.preventDefault();
@@ -1423,6 +1610,7 @@
       personaField,
       area,
       count,
+      meter,
       check("Сохранить пост целиком", false, (on) => {
         const next = on ? whole : excerpt;
         editor.replaceWith(next);
@@ -1435,6 +1623,7 @@
       destinationType,
       topicField,
       field("Комментарий · необязательно", note),
+      preview,
       status,
       footer,
     );
