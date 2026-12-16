@@ -365,3 +365,12 @@ dialog.tm-dialog[open] {
   overflow-wrap: anywhere;
   white-space: normal;
 }
+
+#tm-settings .tm-http-warning {
+  background: #fff1cf;
+  color: #522f00;
+  border-left: 4px solid #d98400;
+  padding: 10px 12px;
+  border-radius: 8px;
+  line-height: 1.45;
+}

@@ -540,7 +540,7 @@
     root.id = "tm-settings";
     const toggle = el("div", "inline-drawer-toggle inline-drawer-header");
     toggle.append(
-      el("b", "", "🪻 Tavern Memories · 0.7.0 α"),
+      el("b", "", "🪻 Tavern Memories · 0.7.1 α"),
       el("div", "inline-drawer-icon fa-solid fa-circle-chevron-down down"),
     );
     const body = el("div", "inline-drawer-content");
@@ -558,6 +558,15 @@
     body.append(panel, options());
     function draw(selected = prefs().chat, editing = false, notice = "") {
       panel.replaceChildren(el("b", "", "Telegram"));
+      if (!window.isSecureContext) {
+        const warning = el(
+          "div",
+          "tm-http-warning",
+          "⚠ Небезопасное соединение. По HTTP токен и настройки можно перехватить даже на своём VPS. Рекомендуем HTTPS. После перезагрузки нажми «Подключить / проверить».",
+        );
+        warning.setAttribute("role", "note");
+        panel.append(warning);
+      }
       if (restoring) {
         panel.append(
           el("div", "tm-status", "Проверяем сохранённый токен…"),
@@ -576,7 +585,8 @@
       token.type = "password";
       token.autocomplete = "new-password";
       let rememberToken = !!stored();
-      let reconnect = stored() ? !!prefs().autoConnect : true;
+      let reconnect =
+        window.isSecureContext && (!stored() || !!prefs().autoConnect);
       const creating = !selected;
       if (creating && stored() && !Object.keys(savedProfiles()).length)
         panel.append(action("Удалить токен", forget));
@@ -648,16 +658,6 @@
         );
         return;
       }
-      if (!window.isSecureContext) {
-        panel.append(
-          el(
-            "p",
-            "tm-status",
-            "Для подключения откройте Таверну через HTTPS или localhost.",
-          ),
-        );
-        if (!selected) return;
-      }
       const run = (fn) => async () => {
         const nodes = [...panel.querySelectorAll("button,input,select")].filter(
           (n) => !n.disabled,
@@ -681,7 +681,7 @@
           : "○ Бот не подключён",
       );
       panel.append(badge);
-      if (!session && window.isSecureContext) {
+      if (!session) {
         if (stored()) token.placeholder = "Сохранён · введите новый для замены";
         panel.append(field("Токен бота", token));
       } else if (session) {
@@ -706,20 +706,24 @@
             "tm-muted",
             "Токен сохранён без шифрования в настройках SillyTavern.",
           ),
-          check("Подключаться автоматически", reconnect, (v) => {
-            reconnect = v;
-            save({ autoConnect: v });
-          }),
+          ...(window.isSecureContext
+            ? [
+                check("Подключаться автоматически", reconnect, (v) => {
+                  reconnect = v;
+                  save({ autoConnect: v });
+                }),
+              ]
+            : []),
           action("Удалить токен", forget),
         );
-      } else if (window.isSecureContext) {
+      } else {
         const auto = check("Подключаться автоматически", true, (v) => {
           reconnect = v;
         });
         auto.hidden = true;
         const remember = check("Запомнить токен в SillyTavern", false, (v) => {
           rememberToken = v;
-          auto.hidden = !v;
+          auto.hidden = !v || !window.isSecureContext;
           if (v && session) {
             save({ botToken: session.token, autoConnect: reconnect });
             draw(selected, false, "Токен сохранён");
@@ -778,10 +782,6 @@
             draw();
           }),
         );
-      }
-      if (!window.isSecureContext) {
-        panel.append(status);
-        return;
       }
       const connect = action(
         "Подключить / проверить",

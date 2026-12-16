@@ -13,7 +13,7 @@ with sync_playwright() as pw:
  page.on('pageerror',lambda e:errors.append(str(e)))
  def mock(route):
   req=route.request
-  if req.url=="http://localhost:8000/":
+  if req.url in ("http://localhost:8000/", "http://vps.test/"):
    return route.fulfill(content_type="text/html",body=html)
   assert req.url.startswith('https://api.telegram.org/bot123:FAKE_TEST/')
   requests.append(req.url)
@@ -29,8 +29,8 @@ with sync_playwright() as pw:
   route.fulfill(json=result,headers={"Access-Control-Allow-Origin":"*"})
  page.route("**/*",mock)
  loc=page.locator
- def boot(data):
-  page.goto("http://localhost:8000/")
+ def boot(data, url="http://localhost:8000/"):
+  page.goto(url)
   page.evaluate("""data=>{window.p={tavernMemories:{telegramOwners:{12:'245'},...data}};window.SillyTavern={getContext:()=>({name1:'Liana',name2:'Wyatt',chat:[{send_date:1}],timestampToMoment:()=>({isValid:()=>true,toDate:()=>new Date(2026,11,15),format:()=>'21:54'}),extensionSettings:p,saveSettingsDebounced(){}})}}""",data)
   page.add_style_tag(path="style.css")
   page.add_script_tag(path="index.js",type="module")
@@ -351,6 +351,25 @@ with sync_playwright() as pw:
  assert command!=loc('.tm-owner code').inner_text()
  press('Проверить привязку')
  page.get_by_text('Подтверждения пока нет',exact=False).wait_for()
+ assert not errors,errors
+ assert not loc('.tm-http-warning').count()
+ http='http://vps.test/'
+ boot({'chat':'-23','profiles':{'-23':'Test'}},http)
+ assert not page.evaluate('window.isSecureContext')
+ loc('.tm-http-warning').wait_for()
+ setting('#tm-settings','Запомнить токен в SillyTavern')
+ connect()
+ saved=page.evaluate('p.tavernMemories')
+ assert saved['botToken']=='123:FAKE_TEST' and not saved['autoConnect']
+ count=len(requests)
+ boot(saved,http)
+ assert len(requests)==count and loc('.tm-http-warning').is_visible()
+ assert not loc('input[type=password]').input_value()
+ press('Подключить / проверить')
+ loc('.tm-badge').get_by_text('@ExampleBot',exact=False).wait_for()
+ assert loc('.tm-http-warning').is_visible()
+ press('Удалить токен')
+ assert 'botToken' not in page.evaluate('p.tavernMemories')
  assert not errors,errors
  print('Chromium OK')
  b.close()
