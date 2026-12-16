@@ -421,7 +421,11 @@ with sync_playwright() as pw:
  boot({'chat':'-23','profiles':{'-23':'Test'}})
  connect()
  page.evaluate("""()=>{window.rings=0;window.AudioContext=class{state='running';createBuffer(){return {getChannelData:()=>new Float32Array(64000)}} createBufferSource(){return {connect(){},start(){rings++}}}}}""")
- for w,name in [(320,'lilac'),(390,'moon'),(430,'forest'),(700,'diary')]:
+ page.evaluate("p.tavernMemories.theme='moon'")
+ select()
+ assert loc('dialog').get_attribute('data-theme')=='lilac'
+ loc('.tm-x').click()
+ for w,name in [(320,'lilac'),(390,'iris'),(320,'peony'),(390,'lycoris'),(390,'dandelion'),(430,'forest'),(700,'diary')]:
   page.set_viewport_size({'width':w,'height':650})
   loc('.tm-theme').select_option(name)
   select()
@@ -436,7 +440,7 @@ with sync_playwright() as pw:
  send()
  assert page.evaluate('rings')==1
  setting('#tm-settings','Звук успешной отправки')
- setting('#tm-settings','Анимация')
+ assert not loc('#tm-settings').get_by_text('Анимация',exact=True).count()
  select()
  assert not loc('.tm-animated').count()
  send()
@@ -455,10 +459,10 @@ with sync_playwright() as pw:
  loc(settings+' input[type=password]').fill('123:FAKE_TEST')
  press('Подключить / проверить')
  loc(settings+' .tm-badge').get_by_text('@ExampleBot',exact=False).wait_for()
- loc(settings+' .tm-theme').select_option('moon')
+ loc(settings+' .tm-theme').select_option('iris')
  setting(settings,'Добавлять имя персоны')
  press('← К цитате')
- assert loc('dialog').get_attribute('data-theme')=='moon'
+ assert loc('dialog').get_attribute('data-theme')=='iris'
  assert 'Liana' in loc('.tm-bubble').inner_text()
  topic.select_option('9')
  press('Настройки Tavern Memories')
@@ -473,7 +477,7 @@ with sync_playwright() as pw:
  assert topic.input_value()=='9'
  result=send()
  assert result['message_thread_id']==9 and result['text'].endswith('Моя заметка')
- assert loc('#tm-settings .tm-theme').input_value()=='moon'
+ assert loc('#tm-settings .tm-theme').input_value()=='iris'
  assert not errors,errors
  # Switching the settings connection must not overwrite the last quote destination.
  boot({'chat':'-23','profiles':{'-23':'One','-10002':'Two'},'chatTypes':{'-23':'group','-10002':'forum'},'groups':{'12@-10002':[{'id':'9','name':'B'}]},'theme':'moon'})
@@ -484,7 +488,7 @@ with sync_playwright() as pw:
  assert loc('.tm-send').is_disabled()
  page.get_by_text('Выбери тему Telegram для отправки.').wait_for()
  topic.select_option('9')
- assert loc('.tm-send').evaluate("e=>getComputedStyle(e).backgroundColor==='rgb(185, 195, 255)' && getComputedStyle(e).opacity==='1'")
+ assert loc('.tm-send').evaluate("e=>getComputedStyle(e).backgroundColor==='rgb(213, 185, 255)' && getComputedStyle(e).opacity==='1'")
  assert send()['chat_id']=='-10002'
  select()
  assert profile.input_value()=='-10002' and topic.input_value()=='9'

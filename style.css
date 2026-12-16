@@ -381,26 +381,42 @@ dialog.tm-dialog[open] {
   background: #a18ac914;
   border-radius: 12px;
 }
+.tm-dialog[data-theme="iris"] {
+  --tm-art: url("themes/iris.svg");
+  --tm-bg: #1b203d;
+  --tm-accent: #bbbcff;
+}
+.tm-dialog[data-theme="dandelion"] {
+  --tm-art: url("themes/dandelion.svg");
+  --tm-bg: #20332c;
+  --tm-accent: #ffda74;
+}
+.tm-dialog[data-theme="lycoris"] {
+  --tm-art: url("themes/lycoris.svg");
+  --tm-bg: #30151e;
+  --tm-accent: #ff8c84;
+}
+.tm-dialog[data-theme="peony"] {
+  --tm-art: url("themes/peony.svg");
+  --tm-bg: #3f2738;
+  --tm-accent: #ffc1d9;
+}
 .tm-dialog[data-theme="lilac"] {
   --tm-art: url("themes/lilac.svg");
-  --tm-bg: #142733;
-  --tm-accent: #d6b8f5;
+  --tm-bg: #191d3c;
+  --tm-accent: #d5b9ff;
 }
 .tm-dialog[data-theme="forest"] {
   --tm-art: url("themes/forest.svg");
-  --tm-bg: #102e29;
-  --tm-accent: #a5dfb3;
+  --tm-bg: #0e302b;
+  --tm-accent: #95edcc;
 }
 .tm-dialog[data-theme="diary"] {
   --tm-art: url("themes/diary.svg");
   --tm-bg: #34282a;
   --tm-accent: #ffc7a6;
 }
-.tm-dialog[data-theme="moon"] {
-  --tm-art: url("themes/moon.svg");
-  --tm-bg: #181f38;
-  --tm-accent: #b9c3ff;
-}
+
 dialog.tm-dialog.tm-decor {
   --SmartThemeBlurTintColor: var(--tm-bg);
   --SmartThemeBodyColor: #eef3f6;
@@ -429,9 +445,9 @@ dialog.tm-dialog.tm-decor {
   position: absolute;
   top: 0;
   left: 0;
-  width: min(22%, 96px);
+  width: min(30%, 127px);
   aspect-ratio: 1;
-  background: var(--tm-art) center/contain no-repeat;
+  background: var(--tm-art) top left/contain no-repeat;
   pointer-events: none;
 }
 .tm-decor .tm-header::after {
@@ -467,16 +483,6 @@ dialog.tm-dialog.tm-decor {
     serif;
   color: #ffe7a4;
   text-shadow: 0 0 9px #ffd98480;
-}
-.tm-decor.tm-animated .tm-emblem,
-.tm-decor.tm-animated .tm-heading::after {
-  animation: tm-glimmer 2.6s ease-in-out infinite;
-}
-@keyframes tm-glimmer {
-  50% {
-    opacity: 0.55;
-    text-shadow: 0 0 12px #fff3a0;
-  }
 }
 .tm-decor .tm-action.tm-primary {
   background: var(--tm-accent);
@@ -588,7 +594,9 @@ dialog.tm-dialog.tm-decor {
   border: 1px solid #fff4;
 }
 .tm-dialog.tm-decor .tm-header:not(.tm-config-header) {
-  padding: 43px 0 2px;
+  padding: 29px 0 2px;
+  min-height: 0;
+  container-type: inline-size;
 }
 .tm-dialog .tm-header.tm-config-header {
   display: flex;
@@ -834,4 +842,14 @@ dialog.tm-dialog .tm-footer .tm-action:not(.tm-send):enabled {
   width: 100%;
   border-color: #cf7b7b;
   white-space: normal;
+}
+@container (max-width: 470px) {
+  .tm-decor .tm-header .tm-heading {
+    font-size: clamp(16px, calc(11cqw - 20px), 24px);
+  }
+}
+@container (max-width: 309px) {
+  .tm-decor .tm-header .tm-heading {
+    margin-top: 18px;
+  }
 }

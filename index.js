@@ -59,13 +59,14 @@
     ["lilac", "Сиреневый сад"],
     ["forest", "Зачарованный лес"],
     ["diary", "Ботанический дневник"],
-    ["moon", "Лунная глициния"],
+    ["iris", "Ирисы"],
+    ["dandelion", "Жёлтый одуванчик"],
+    ["lycoris", "Ликорис"],
+    ["peony", "Пионовое облако"],
   ]);
   const themeName = () =>
+    prefs().theme === "moon" ? "lilac" :
     themes.has(prefs().theme) ? prefs().theme : "standard";
-  const animated = () =>
-    prefs().animation ??
-    !matchMedia("(prefers-reduced-motion: reduce)").matches;
   function appearance() {
     const section = el("div", "tm-appearance");
     const picker = el("select", "text_pole tm-theme");
@@ -75,7 +76,6 @@
     section.append(
       el("b", "", "Внешний вид"),
       field("Тема оформления", picker),
-      check("Анимация", animated(), (v) => save({ animation: v })),
       check("Звук успешной отправки", prefs().sound !== false, (v) =>
         save({ sound: v }),
       ),
@@ -651,7 +651,7 @@
     root.id = "tm-settings";
     const toggle = el("div", "inline-drawer-toggle inline-drawer-header");
     toggle.append(
-      el("b", "", "🪻 Tavern Memories · 0.11.0 α"),
+      el("b", "", "🪻 Tavern Memories · 0.12.0 α"),
       el("div", "inline-drawer-icon fa-solid fa-circle-chevron-down down"),
     );
     const body = el("div", "inline-drawer-content");
@@ -2199,7 +2199,6 @@
       const theme = themeName();
       dialog.dataset.theme = theme;
       dialog.classList.toggle("tm-decor", theme !== "standard");
-      dialog.classList.toggle("tm-animated", animated());
       header.replaceChildren();
       header.classList.toggle("tm-config-header", inSettings);
       if (inSettings) {
@@ -2210,7 +2209,7 @@
       x.setAttribute("aria-label", "Закрыть");
       controls.append(x);
       if (theme !== "standard") {
-        const emblem = el("span", "tm-emblem", theme === "moon" ? "☾" : "✦");
+        const emblem = el("span", "tm-emblem", theme === "lilac" ? "☾" : "✦");
         emblem.setAttribute("aria-hidden", "true");
         header.append(emblem);
       }
@@ -2229,8 +2228,7 @@
       const key = e.target.closest("[data-option]")?.dataset.option;
       if (flags.includes(key)) updatedFlags.add(key);
       if (
-        themeName() !== dialog.dataset.theme ||
-        animated() !== dialog.classList.contains("tm-animated")
+        themeName() !== dialog.dataset.theme
       )
         paintHeader();
     };
