@@ -50,7 +50,7 @@ with sync_playwright() as pw:
   press('Подключить / проверить')
   loc('.tm-badge').get_by_text('@ExampleBot',exact=False).wait_for()
  def send():
-  press('Отправить в Telegram')
+  press('Отправить в TG')
   press('Готово')
   return sent.pop()
  boot({'chat':'-10001','groups':{'12@-10001':[{'id':'5','name':'Old'}]},'last':{'key':'12@-10001','id':'5'},'remember':True,'persona':True,'date':True})
@@ -156,7 +156,7 @@ with sync_playwright() as pw:
  topic.select_option('5')
  setting('dialog','Добавлять номер сообщения')
  fail.append(True)
- press('Отправить в Telegram')
+ press('Отправить в TG')
  loc('dialog .tm-status').get_by_text('Нет подтверждения',exact=False).wait_for()
  press('Отмена')
  fail.clear()
@@ -460,6 +460,32 @@ with sync_playwright() as pw:
  result=send()
  assert result['message_thread_id']==9 and result['text'].endswith('Моя заметка')
  assert loc('#tm-settings .tm-theme').input_value()=='moon'
+ assert not errors,errors
+ # Switching the settings connection must not overwrite the last quote destination.
+ boot({'chat':'-23','profiles':{'-23':'One','-10002':'Two'},'chatTypes':{'-23':'group','-10002':'forum'},'groups':{'12@-10002':[{'id':'9','name':'B'}]},'theme':'moon'})
+ page.add_style_tag(content='.menu_button {background:#132836 !important;color:#132836 !important;opacity:.3 !important}')
+ connect()
+ select()
+ profile.select_option('-10002')
+ assert loc('.tm-send').is_disabled()
+ page.get_by_text('Выбери тему Telegram для отправки.').wait_for()
+ topic.select_option('9')
+ assert loc('.tm-send').evaluate("e=>getComputedStyle(e).backgroundColor==='rgb(185, 195, 255)' && getComputedStyle(e).opacity==='1'")
+ assert send()['chat_id']=='-10002'
+ select()
+ assert profile.input_value()=='-10002' and topic.input_value()=='9'
+ press('Отмена')
+ data=page.evaluate('p.tavernMemories')
+ data['chat']='-23'
+ boot(data)
+ connect()
+ select()
+ assert profile.input_value()=='-10002' and topic.input_value()=='9'
+ press('Отмена')
+ setting('#tm-settings','Запоминать последнюю выбранную тему')
+ select()
+ assert profile.input_value()=='-10002' and topic.input_value()==''
+ press('Отмена')
  assert not errors,errors
  print('Chromium OK')
  b.close()

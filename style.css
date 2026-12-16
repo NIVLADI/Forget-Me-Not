@@ -632,3 +632,47 @@ dialog.tm-dialog.tm-decor {
     padding: 10px;
   }
 }
+
+/* Keep the CTA legible even when a host theme restyles .menu_button. */
+dialog.tm-dialog .tm-footer button.menu_button.tm-send {
+  flex: 1.65 1 0;
+  min-height: 44px;
+  padding: 9px 8px;
+  font-weight: 700;
+  font-size: 15px;
+  line-height: 1.25;
+  text-shadow: none !important;
+  opacity: 1 !important;
+  filter: none !important;
+  background: var(--tm-accent, #9fddff) !important;
+  color: #101929 !important;
+  -webkit-text-fill-color: currentColor !important;
+  border: 1px solid transparent !important;
+  box-shadow: 0 2px 6px #0003;
+}
+dialog.tm-dialog .tm-footer button.menu_button.tm-send:disabled {
+  color: #e0e6ef !important;
+  background: #394554 !important;
+  border-color: #687485 !important;
+  box-shadow: none;
+  cursor: not-allowed;
+}
+dialog.tm-dialog .tm-footer button.tm-send:enabled:active {
+  transform: translateY(1px);
+}
+dialog.tm-dialog .tm-footer .tm-action:not(.tm-send) {
+  flex: 0 0 auto;
+  min-height: 44px;
+  color: inherit !important;
+  -webkit-text-fill-color: currentColor !important;
+  background: transparent !important;
+  border: 1px solid currentColor !important;
+}
+dialog.tm-dialog .tm-footer .tm-action:not(.tm-send):enabled {
+  opacity: 1 !important;
+}
+@media (max-width: 350px) {
+  dialog.tm-dialog .tm-footer button.menu_button.tm-send {
+    font-size: 14px;
+  }
+}

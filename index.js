@@ -6,7 +6,7 @@
     format: true,
     date: false,
     number: false,
-    remember: false,
+    remember: true,
     recall: true,
   };
   const labels = {
@@ -224,12 +224,29 @@
     }
     for (const key of Object.keys(p.groups || {})) add(key.split("@")[1]);
     add(p.chat);
-    if (p.last?.key && p.remember) lastTopics[p.last.key] = p.last.id;
+    if (p.last?.key && p.remember !== false) lastTopics[p.last.key] = p.last.id;
     save({
       profiles,
       lastTopics,
       chat: profiles[p.chat] ? String(p.chat) : Object.keys(profiles)[0] || "",
     });
+  }
+  // Checking a connection may change the settings picker. Keep the quote destination separately.
+  function quoteProfile() {
+    const saved = session && prefs().quoteProfiles?.[session.bot.id];
+    return saved && savedProfiles()[saved] && !pending(saved)
+      ? saved
+      : prefs().chat;
+  }
+  function selectDestination(chat) {
+    return {
+      chat,
+      ...(session
+        ? {
+            quoteProfiles: { ...prefs().quoteProfiles, [session.bot.id]: chat },
+          }
+        : {}),
+    };
   }
   function profiles(current) {
     const select = el("select", "text_pole tm-profile");
@@ -242,7 +259,10 @@
       );
     if (!select.length)
       select.add(new Option("Добавьте профиль в настройках", ""));
-    if (savedProfiles()[current]) select.value = current;
+    if (savedProfiles()[current]) {
+      select.value = String(current);
+      select.selectedOptions[0].defaultSelected = true;
+    }
     return select;
   }
   function topicsFor(select, id) {
@@ -260,8 +280,14 @@
     );
     for (const t of list) select.add(new Option(t.name + " · #" + t.id, t.id));
     const last = prefs().lastTopics?.[k];
-    if (prefs().remember && list.some((t) => t.id === last))
-      select.value = last;
+    if (
+      prefs().remember !== false &&
+      last != null &&
+      list.some((t) => String(t.id) === String(last))
+    ) {
+      select.value = String(last);
+      select.selectedOptions[0].defaultSelected = true;
+    }
     select.disabled = !list.length;
     return list.length;
   }
@@ -625,7 +651,7 @@
     root.id = "tm-settings";
     const toggle = el("div", "inline-drawer-toggle inline-drawer-header");
     toggle.append(
-      el("b", "", "🪻 Tavern Memories · 0.9.1 α"),
+      el("b", "", "🪻 Tavern Memories · 0.9.2 α"),
       el("div", "inline-drawer-icon fa-solid fa-circle-chevron-down down"),
     );
     const body = el("div", "inline-drawer-content");
@@ -830,7 +856,7 @@
       panel.append(el("hr", "tm-rule"), el("b", "", "Профиль и отправка"));
       {
         picker.onchange = () => {
-          save({ chat: picker.value });
+          save(selectDestination(picker.value));
           draw();
         };
         panel.append(
@@ -861,6 +887,11 @@
             save({
               chatTypes,
               profiles,
+              quoteProfiles: Object.fromEntries(
+                Object.entries(prefs().quoteProfiles || {}).filter(
+                  ([, id]) => id !== selected,
+                ),
+              ),
               groups: without(prefs().groups),
               registrationProgress: without(prefs().registrationProgress),
               lastTopics: without(prefs().lastTopics),
@@ -944,7 +975,9 @@
             ...(rememberToken
               ? { botToken: s.token, autoConnect: reconnect }
               : {}),
-            chat: id,
+            ...(pending(selected) || selected !== id
+              ? selectDestination(id)
+              : { chat: id }),
             profiles: { ...profiles, [id]: name },
             chatTypes: { ...chatTypes, [id]: kind },
           });
@@ -1399,7 +1432,7 @@
       ...Object.fromEntries(flags.map((k) => [k, prefs()[k] ?? defaults[k]])),
       ...(prefs().recall !== false ? prefs().recent : {}),
     };
-    const profile = profiles(prefs().chat);
+    const profile = profiles(quoteProfile());
     const excerpt = render(extract(a, r)),
       whole = render(extract(a));
     const area = el("div", "tm-field");
@@ -1512,7 +1545,10 @@
       }
       const oldProfile = profile.value,
         oldTopic = topic.value;
-      const next = prefs().chat !== originalChat ? prefs().chat : oldProfile;
+      const next =
+        prefs().chat !== originalChat || originalBot !== session?.bot.id
+          ? quoteProfile()
+          : oldProfile;
       const fresh = profiles(next);
       const selected = fresh.value;
       profile.replaceChildren(...fresh.children);
@@ -1574,7 +1610,7 @@
       bubbles.replaceChildren(...items);
     }
     preview.ontoggle = paintPreview;
-    const send = action("Отправить в Telegram", async () => {
+    const send = action("Отправить в TG", async () => {
       if (send.disabled || busy || sent) return;
       const batch = refresh(),
         dest = topic.value,
@@ -1596,6 +1632,7 @@
         return;
       busy = true;
       refresh();
+      delete status.dataset.hint;
       status.textContent = "Отправляем…";
       const sound = prepareChime();
       try {
@@ -1617,8 +1654,8 @@
         status.textContent = "✓ Момент сохранён в Telegram";
         close.textContent = "Готово";
         save({
-          chat,
-          ...(prefs().remember && isForum(chat)
+          ...selectDestination(chat),
+          ...(prefs().remember !== false && isForum(chat)
             ? { lastTopics: { ...prefs().lastTopics, [key]: dest } }
             : {}),
           ...(prefs().recall !== false ? { recent } : {}),
@@ -1637,7 +1674,7 @@
         refresh();
       }
     });
-    send.classList.add("tm-primary");
+    send.classList.add("tm-primary", "tm-send");
     const footer = el("footer", "tm-footer");
     footer.append(close, send);
     const charField = field("Персонаж", author),
@@ -1688,7 +1725,7 @@
             ? "Продолжить с части " + (delivered + 1)
             : pieces.length > 1
               ? "Разделить и отправить"
-              : "Отправить в Telegram";
+              : "Отправить в TG";
       const locked = busy || delivered > 0;
       for (const control of scroll.querySelectorAll("input,textarea"))
         control.disabled = locked;
@@ -1702,6 +1739,17 @@
         (isForum(profile.value) && !topic.value) ||
         !editor.textContent.trim() ||
         !pieces.length;
+      if (!busy && !sent && ready && !delivered) {
+        const hint = !editor.textContent.trim()
+          ? "Добавь текст цитаты."
+          : isForum(profile.value) && !topic.value
+            ? "Выбери тему Telegram для отправки."
+            : "";
+        if (hint || status.dataset.hint === "true") {
+          status.textContent = hint;
+          status.dataset.hint = String(!!hint);
+        }
+      }
       gear.disabled = busy || delivered > 0;
       close.disabled = x.disabled = busy;
       profile.disabled = locked || sent || !session;
@@ -1746,6 +1794,7 @@
     refresh();
     function choose() {
       const id = profile.value;
+      delete status.dataset.hint;
       destinationType.textContent = id ? kinds[kindOf(id)] : "";
       topicField.hidden = !id || !isForum(id);
       topic.replaceChildren();
