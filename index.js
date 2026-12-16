@@ -54,6 +54,86 @@
     l.append(n, document.createTextNode(name));
     return l;
   }
+  const themes = new Map([
+    ["standard", "Стандартная"],
+    ["lilac", "Сиреневый сад"],
+    ["forest", "Зачарованный лес"],
+    ["diary", "Ботанический дневник"],
+    ["moon", "Лунная глициния"],
+  ]);
+  const themeName = () =>
+    themes.has(prefs().theme) ? prefs().theme : "standard";
+  const animated = () =>
+    prefs().animation ??
+    !matchMedia("(prefers-reduced-motion: reduce)").matches;
+  function appearance() {
+    const section = el("div", "tm-appearance");
+    const picker = el("select", "text_pole tm-theme");
+    for (const [key, name] of themes) picker.add(new Option(name, key));
+    picker.value = themeName();
+    picker.onchange = () => save({ theme: picker.value });
+    section.append(
+      el("b", "", "Внешний вид"),
+      field("Тема оформления", picker),
+      check("Анимация", animated(), (v) => save({ animation: v })),
+      check("Звук успешной отправки", prefs().sound !== false, (v) =>
+        save({ sound: v }),
+      ),
+    );
+    return section;
+  }
+  // Unlock audio on the click. Only play once Telegram confirms delivery.
+  let audio;
+  function prepareChime() {
+    if (prefs().sound === false) return;
+    try {
+      audio ??= new AudioContext();
+      if (audio.state === "suspended") audio.resume().catch(() => {});
+      return audio;
+    } catch {
+      return;
+    }
+  }
+  function chime(ctx) {
+    if (!ctx || ctx.state !== "running") return;
+    try {
+      const rate = 32000,
+        buffer = ctx.createBuffer(1, rate * 2, rate),
+        samples = buffer.getChannelData(0);
+      const voices = [
+        [880, 0.035, 0.16],
+        [1320, 0.15, 0.105],
+        [1762, 0.04, 0.034],
+        [2643, 0.15, 0.017],
+      ];
+      let last = 0;
+      for (let i = 0; i < samples.length; i++) {
+        const t = i / rate,
+          noise = Math.random() * 2 - 1;
+        let a =
+          t < 0.9
+            ? (noise - last) * 0.013 * Math.sin((Math.PI * t) / 0.9) ** 2
+            : 0;
+        last = noise;
+        for (const [freq, start, volume] of voices) {
+          const u = t - start;
+          if (u > 0)
+            a +=
+              volume *
+              Math.sin(2 * Math.PI * freq * u) *
+              (1 - Math.exp(-110 * u)) *
+              Math.exp(-3.2 * u);
+        }
+        samples[i] = a * Math.min(1, (2 - t) * 10);
+      }
+      const source = ctx.createBufferSource();
+      source.buffer = buffer;
+      source.connect(ctx.destination);
+      source.start();
+    } catch {
+      /* Audio failures must never trigger a retry. */
+    }
+  }
   function options(local, refresh) {
     const group = el("div", "tm-options");
     group.append(el("b", "", "Оформление цитаты"));
@@ -540,7 +620,7 @@
     root.id = "tm-settings";
     const toggle = el("div", "inline-drawer-toggle inline-drawer-header");
     toggle.append(
-      el("b", "", "🪻 Tavern Memories · 0.7.1 α"),
+      el("b", "", "🪻 Tavern Memories · 0.8.0 α"),
       el("div", "inline-drawer-icon fa-solid fa-circle-chevron-down down"),
     );
     const body = el("div", "inline-drawer-content");
@@ -555,7 +635,7 @@
       save({ autoConnect: false });
       draw(prefs().chat, false, "Токен удалён из настроек");
     }
-    body.append(panel, options());
+    body.append(appearance(), panel, options());
     function draw(selected = prefs().chat, editing = false, notice = "") {
       panel.replaceChildren(el("b", "", "Telegram"));
       if (!window.isSecureContext) {
@@ -1232,7 +1312,23 @@
     x.setAttribute("aria-label", "Закрыть");
     x.classList.add("tm-x");
     const header = el("header", "tm-header");
-    header.append(el("b", "tm-heading", "🪻 Tavern Memories"), x);
+    const theme = themeName();
+    dialog.dataset.theme = theme;
+    dialog.classList.toggle("tm-decor", theme !== "standard");
+    dialog.classList.toggle("tm-animated", animated());
+    if (theme !== "standard") {
+      const emblem = el("span", "tm-emblem", theme === "moon" ? "☾" : "✦");
+      emblem.setAttribute("aria-hidden", "true");
+      header.append(emblem);
+    }
+    header.append(
+      el(
+        "b",
+        "tm-heading",
+        theme === "standard" ? "🪻 Tavern Memories" : "Tavern Memories",
+      ),
+      x,
+    );
     const note = el("textarea", "text_pole");
     note.rows = 2;
     note.placeholder = "Твоя заметка…";
@@ -1253,8 +1349,10 @@
       busy = true;
       refresh();
       status.textContent = "Отправляем…";
+      const sound = prepareChime();
       try {
         await sendTo(chat, dest, payload);
+        chime(sound);
         sent = true;
         status.textContent = "✓ Момент сохранён в Telegram";
         close.textContent = "Готово";

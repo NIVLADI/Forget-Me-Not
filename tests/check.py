@@ -13,6 +13,8 @@ with sync_playwright() as pw:
  page.on('pageerror',lambda e:errors.append(str(e)))
  def mock(route):
   req=route.request
+  if '/themes/' in req.url:
+   return route.fulfill(path='themes/'+req.url.split('/')[-1],content_type='image/svg+xml')
   if req.url in ("http://localhost:8000/", "http://vps.test/"):
    return route.fulfill(content_type="text/html",body=html)
   assert req.url.startswith('https://api.telegram.org/bot123:FAKE_TEST/')
@@ -370,6 +372,30 @@ with sync_playwright() as pw:
  assert loc('.tm-http-warning').is_visible()
  press('Удалить токен')
  assert 'botToken' not in page.evaluate('p.tavernMemories')
+ assert not errors,errors
+ boot({'chat':'-23','profiles':{'-23':'Test'}})
+ connect()
+ page.evaluate("""()=>{window.rings=0;window.AudioContext=class{state='running';createBuffer(){return {getChannelData:()=>new Float32Array(64000)}} createBufferSource(){return {connect(){},start(){rings++}}}}}""")
+ for w,name in [(320,'lilac'),(390,'moon'),(430,'forest'),(700,'diary')]:
+  page.set_viewport_size({'width':w,'height':650})
+  loc('.tm-theme').select_option(name)
+  select()
+  page.wait_for_function("()=>document.querySelector('dialog').dataset.theme===p.tavernMemories.theme")
+  assert loc('.tm-heading').evaluate("e=>Math.abs(e.getBoundingClientRect().left+e.offsetWidth/2-innerWidth/2)<2")
+  assert loc('.tm-header').bounding_box()['height']<=100
+  assert loc('.tm-header').evaluate("""e=>{let l=getComputedStyle(e,'::before'),r=getComputedStyle(e,'::after');return l.top==='0px'&&l.top===r.top&&l.width===r.width&&e.scrollWidth<=e.clientWidth}""")
+  loc('.tm-scroll').evaluate('e=>e.scrollTop=e.scrollHeight')
+  loc('.tm-x').click()
+ page.set_viewport_size({'width':390,'height':740})
+ select()
+ send()
+ assert page.evaluate('rings')==1
+ setting('#tm-settings','Звук успешной отправки')
+ setting('#tm-settings','Анимация')
+ select()
+ assert not loc('.tm-animated').count()
+ send()
+ assert page.evaluate('rings')==1
  assert not errors,errors
  print('Chromium OK')
  b.close()
