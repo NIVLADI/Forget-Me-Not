@@ -43,18 +43,22 @@ with sync_playwright() as pw:
  def select(fast=False):
   page.wait_for_function("() => !document.querySelector('dialog').children.length")
   page.evaluate("""()=>{const r=document.createRange();r.selectNodeContents(document.querySelector('strong'));getSelection().removeAllRanges();getSelection().addRange(r)}""")
-  loc('.tm-save').click(delay=900 if fast else 0)
+  loc('.tm-save').click(delay=1100 if fast else 0)
   if fast:return
   loc('dialog[open]').wait_for()
  def press(t):page.get_by_role('button',name=t,exact=True).click()
- def setting(scope,name):loc(scope).get_by_text(name,exact=True).click()
+ def setting(scope,name):
+  row=loc(scope).get_by_text(name,exact=True)
+  if scope=='dialog' and not row.is_visible() and loc('dialog .tm-format:not([open])').count():
+   loc('dialog .tm-format summary').click()
+  row.click()
  def connect():
   loc('input[type=password]').fill('123:FAKE_TEST')
   press('Подключить / проверить')
   loc('.tm-badge').get_by_text('@ExampleBot',exact=False).wait_for()
  def send():
   press('Отправить в TG')
-  press('Готово')
+  loc('dialog[open]').wait_for(state='hidden',timeout=7000)
   return sent.pop()
  boot({'chat':'-10001','groups':{'12@-10001':[{'id':'5','name':'Old'}]},'last':{'key':'12@-10001','id':'5'},'remember':True,'persona':True,'date':True})
  before=len(requests)
@@ -149,7 +153,7 @@ with sync_playwright() as pw:
  assert loc('dialog textarea:not(.tm-signature)').is_disabled()
  page.once('dialog',lambda d:d.accept())
  press('Продолжить с части 2')
- press('Готово')
+ loc('dialog[open]').wait_for(state='hidden',timeout=7000)
  assert [x['text'] for x in sent[before:]]==[expected[0],expected[1],expected[1]]
  for item in sent[before:]:
   assert any(t=='italic' and len(v)>100 for t,v in spans(item))
@@ -297,15 +301,15 @@ with sync_playwright() as pw:
   return page.evaluate("p.tavernMemories.groups['12@-10002']")
  def remove(name):
   page.once('dialog',lambda dialog:dialog.accept())
-  press('Удалить · '+name+' #9')
+  press('Удалить · '+name)
  def open_manager():
   loc('.tm-manager > summary').click()
  pull()
  open_manager()
- press('Переименовать · Тема #9')
+ page.get_by_role('button',name='Переименовать · Тема',exact=True).nth(1).click()
  loc('.tm-edit input').fill('Локальное имя')
  press('Сохранить')
- press('Выше · Локальное имя #9')
+ press('Выше · Локальное имя')
  assert active()[0]=={'name':'Локальное имя','id':'9'}
  pull()
  assert active()[0]['name']=='Локальное имя'
@@ -324,7 +328,7 @@ with sync_playwright() as pw:
  picker.select_option('-10002')
  open_manager()
  loc('.tm-trash summary').click()
- press('Восстановить · Локальное имя #9')
+ press('Восстановить · Локальное имя')
  assert active()[0]['name']=='Локальное имя'
  remove('Локальное имя')
  assert len(requests)==before
@@ -440,6 +444,10 @@ with sync_playwright() as pw:
   assert loc(".tm-emblem").evaluate("e=>getComputedStyle(e).color===getComputedStyle(document.querySelector('.tm-heading'),'::after').color")
   assert loc('.tm-header').bounding_box()['height']<=100
   assert loc('.tm-header').evaluate("""e=>{let l=getComputedStyle(e,'::before'),r=getComputedStyle(e,'::after');return l.top==='0px'&&l.top===r.top&&l.width===r.width&&e.scrollWidth<=e.clientWidth}""")
+  color=loc('.tm-send').evaluate("e=>getComputedStyle(e).backgroundColor")
+  loc('.tm-editor').fill('')
+  assert loc('.tm-send').is_disabled() and '🚫' in loc('.tm-send').inner_text()
+  assert color!=loc('.tm-send').evaluate("e=>getComputedStyle(e).backgroundColor")
   loc('.tm-scroll').evaluate('e=>e.scrollTop=e.scrollHeight')
   loc('.tm-x').click()
  page.set_viewport_size({'width':390,'height':740})
@@ -516,7 +524,7 @@ with sync_playwright() as pw:
  page.set_viewport_size({'width':350,'height':750})
  connect()
  loc('.tm-templates summary').click()
- assert loc('.tm-shared').evaluate('e=>e.nextElementSibling.classList.contains("tm-templates") && e.children[0].classList.contains("tm-appearance") && e.children[1].classList.contains("tm-connection") && e.children[2].classList.contains("tm-behavior") && e.children[3].classList.contains("tm-options")')
+ assert loc('.tm-shared').evaluate('e=>e.nextElementSibling.classList.contains("tm-templates") && e.children[0].classList.contains("tm-account") && e.children[1].classList.contains("tm-connection") && e.children[2].classList.contains("tm-appearance") && e.children[3].classList.contains("tm-behavior") && e.children[4].classList.contains("tm-options")')
  assert not loc('.tm-templates').get_by_text('Копия',exact=True).count()
  for view in loc('.tm-view').all():
   view.click()
@@ -604,7 +612,7 @@ with sync_playwright() as pw:
  before=len(sent)
  page.once('dialog',lambda d:d.accept())
  press('Разделить и отправить')
- press('Готово')
+ loc('dialog[open]').wait_for(state='hidden',timeout=7000)
  assert len(sent)==before+2
  for d in sent[before:]:
   assert len(d['text'])<=4096 and any(e.get('url')=='https://example.org/a' for e in d['entities'])
@@ -756,5 +764,38 @@ with sync_playwright() as pw:
  loc('dialog[open]').wait_for()
  press('Отмена')
  assert not errors,errors
+ boot({'chat':'-10002','profiles':{'-10002':'БЕЗДНА'},'chatTypes':{'-10002':'forum'},'groups':{'12@-10002':[{'id':'9','name':'Сад'}]},'theme':'lilac','quickDelay':False,'persona':True})
+ page.set_viewport_size({'width':350,'height':750})
+ connect()
+ assert loc('.tm-owner').evaluate('e=>e.closest(".tm-shared").firstElementChild.contains(e)')
+ story('custom')
+ select()
+ assert not loc('.tm-format').evaluate('e=>e.open')
+ assert profile.inner_text().strip()=='БЕЗДНА' and topic.locator('option').last.inner_text()=='Сад'
+ names=loc('dialog .tm-names input')
+ assert names.first.bounding_box()['y']==names.last.bounding_box()['y']
+ before=len(sent)
+ loc('.tm-send').click(force=True)
+ assert topic.get_attribute('aria-invalid')=='true' and len(sent)==before
+ topic.select_option('9')
+ assert topic.get_attribute('aria-invalid') is None
+ names.first.fill('Уайатт')
+ names.last.fill('Лиана')
+ assert 'Уайатт & Лиана' in send()['text']
+ boot(page.evaluate('p.tavernMemories'))
+ connect()
+ story('custom')
+ select()
+ assert names.first.input_value()=='Уайатт' and names.last.input_value()=='Лиана'
+ press('Отмена')
+ story('other')
+ select()
+ assert names.first.input_value()=='Wyatt' and names.last.input_value()=='Liana'
+ press('Отмена')
+ story('custom')
+ page.once('dialog',lambda d:d.accept())
+ select(True)
+ loc('.tm-delivered').wait_for()
+ assert 'Уайатт & Лиана' in sent[-1]['text']
  print('Chromium OK')
  b.close()

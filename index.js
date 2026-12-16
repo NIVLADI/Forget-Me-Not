@@ -58,10 +58,10 @@
     ["standard", "Стандартная"],
     ["lilac", "Сиреневый сад"],
     ["forest", "Зачарованный лес"],
-    ["iris", "Ирисы"],
-    ["dandelion", "Жёлтый одуванчик"],
-    ["lycoris", "Ликорис"],
-    ["sakura", "Сакура"],
+    ["iris", "Полуночный вальс"],
+    ["dandelion", "Солнечный шёпот"],
+    ["lycoris", "Багровая разлука"],
+    ["sakura", "Весеннее признание"],
   ]);
   const themeName = () =>
     prefs().theme === "peony" ? "sakura" :
@@ -167,7 +167,12 @@
       row.dataset.option = k;
       (flags.includes(k) ? group : behavior).append(row);
     }
-    if (local) return group;
+    if (local) {
+      const fold = el("details", "tm-format");
+      group.firstElementChild.remove();
+      fold.append(el("summary", "", "Оформление цитаты"), group);
+      return fold;
+    }
     const blocks = document.createDocumentFragment();
     blocks.append(behavior, group);
     return blocks;
@@ -258,7 +263,7 @@
     for (const [id, title] of Object.entries(savedProfiles()))
       select.add(
         new Option(
-          title === id || title === "Группа " + id ? title : title + " · " + id,
+          title === id || title === "Группа " + id ? "Профиль " + (select.length + 1) : title,
           id,
         ),
       );
@@ -283,7 +288,7 @@
         "",
       ),
     );
-    for (const t of list) select.add(new Option(t.name + " · #" + t.id, t.id));
+    for (const t of list) select.add(new Option(t.name, t.id));
     const last = prefs().lastTopics?.[k];
     if (
       prefs().remember !== false &&
@@ -540,13 +545,13 @@
       function icon(symbol, caption, t, fn) {
         const b = action(symbol, fn);
         b.title = caption;
-        b.setAttribute("aria-label", caption + " · " + t.name + " #" + t.id);
+        b.setAttribute("aria-label", caption + " · " + t.name);
         return b;
       }
       function rowFor(t, host) {
         const row = el("div", "tm-topic-row");
         const info = el("div", "tm-info");
-        info.append(el("span", "", t.name), el("small", "", "#" + t.id));
+        info.append(el("span", "", t.name));
         row.append(info);
         host.append(row);
         return row;
@@ -658,7 +663,7 @@
     root.id = "tm-settings";
     const toggle = el("div", "inline-drawer-toggle inline-drawer-header");
     toggle.append(
-      el("b", "", "🪻 Tavern Memories · 0.15.1 α"),
+      el("b", "", "🪻 Tavern Memories · 0.16.0 α"),
       el("div", "inline-drawer-icon fa-solid fa-circle-chevron-down down"),
     );
     const body = el("div", "inline-drawer-content");
@@ -677,9 +682,11 @@
     }
     settingsHome = body;
     sharedSettings = el("div", "tm-shared");
-    sharedSettings.append(appearance(), connection, options());
+    const account = el("div", "tm-account");
+    sharedSettings.append(account, connection, appearance(), options());
     body.append(sharedSettings, templateSettings());
     function draw(selected = prefs().chat, editing = false, notice = "") {
+      account.replaceChildren();
       panel.replaceChildren();
       if (!window.isSecureContext) {
         const warning = el(
@@ -781,7 +788,7 @@
         return;
       }
       const run = (fn) => async () => {
-        const nodes = [...panel.querySelectorAll("button,input,select")].filter(
+        const nodes = [...panel.querySelectorAll("button,input,select"), ...account.querySelectorAll("button,input,select")].filter(
           (n) => !n.disabled,
         );
         nodes.forEach((n) => (n.disabled = true));
@@ -863,8 +870,9 @@
           save(selectDestination(picker.value));
           draw();
         };
-        panel.append(
-          field("Профиль Telegram", picker),
+        const actions = el("div", "tm-profile-actions");
+        panel.append(field("Профиль Telegram", picker), actions);
+        actions.append(
           action("＋ Создать", () => draw("", true)),
           action("Изменить", () => draw(selected, true)),
           action("Удалить", () => {
@@ -988,10 +996,11 @@
           draw(id, false, "✓ Подключено · " + destination);
         }),
       );
+      connect.classList.add("tm-connect-button");
       panel.append(connect, status);
       if (session)
         ownerControls(
-          panel,
+          account,
           (fn) =>
             run(async () => {
               status.textContent = "";
@@ -2032,7 +2041,7 @@
     openMoment(saved, fast);
   }
   flower.className = "tm-save";
-  flower.title = "Открыть цитату · Удерживай 0,8 с для быстрой отправки";
+  flower.title = "Открыть цитату · Удерживай 1 с для быстрой отправки";
   flower.setAttribute("aria-label", flower.title);
   button.append(flower);
   let hold = null;
@@ -2050,7 +2059,7 @@
     flower.classList.add("tm-holding");
     hold = {
       id: e.pointerId, start: performance.now(), selection: saved,
-      timer: setTimeout(() => flower.classList.add("tm-armed"), 800),
+      timer: setTimeout(() => flower.classList.add("tm-armed"), 1000),
     };
   };
   function inside(e) {
@@ -2068,7 +2077,7 @@
     const valid = inside(e) && saved === hold.selection;
     const elapsed = performance.now() - hold.start;
     clearHold();
-    if (valid && (elapsed < 450 || elapsed >= 800)) launch(elapsed >= 800);
+    if (valid && (elapsed < 450 || elapsed >= 1000)) launch(elapsed >= 1000);
   };
   hideFlower();
   document.body.append(button, dialog);
@@ -2234,6 +2243,16 @@
         : name || msg?.name || context.name2 || "",
     );
     const persona = input((msg?.is_user ? name : "") || context.name1 || "");
+    for (const [field, key] of [[author, "characterAlias"], [persona, "personaAlias"]]) {
+      const original = field.value;
+      if (remembered?.[key]) field.value = remembered[key];
+      field.oninput = () => {
+        if (story) save(storyPatch(story, { [key]: field.value.trim() || null }));
+      };
+      field.onblur = () => {
+        if (!field.value.trim()) field.value = original;
+      };
+    }
     const opts = {
       ...defaults,
       ...Object.fromEntries(flags.map((k) => [k, prefs()[k] ?? defaults[k]])),
@@ -2483,6 +2502,12 @@
     preview.ontoggle = paintPreview;
     const send = action("Отправить в TG", async () => {
       if (send.disabled || busy || sent) return;
+      if (send.getAttribute("aria-disabled") === "true") {
+        attempted = true;
+        refresh();
+        scroll.querySelector(".tm-required")?.scrollIntoView({ block: "center" });
+        return;
+      }
       const batch = refresh(),
         dest = topic.value,
         chat = profile.value,
@@ -2527,7 +2552,7 @@
         chime(sound);
         sent = true;
         status.textContent = "✓ Момент сохранён в Telegram";
-        close.textContent = "Готово";
+
         const routePatch = story
           ? {
               sentQuotes: [...(prefs().sentQuotes || []).filter((v) => v !== fingerprint), fingerprint].slice(-10),
@@ -2554,6 +2579,13 @@
           },
         );
         syncSettings();
+        dialog.close();
+        const destination = [profile.selectedOptions[0]?.textContent,
+          isForum(chat) && topic.selectedOptions[0]?.textContent].filter(Boolean).join(" · ");
+        const notice = el("div", "tm-delivered", "✓ Отправлено · " + destination);
+        notice.setAttribute("role", "status");
+        document.body.append(notice);
+        setTimeout(() => notice.remove(), 2600);
       } catch {
         status.textContent = delivered
           ? "Подтверждено " +
@@ -2572,6 +2604,9 @@
     footer.append(close, send);
     const charField = field("Персонаж", author),
       personaField = field("Персона", persona);
+    const names = el("div", "tm-names");
+    names.append(charField, personaField);
+    let attempted = false;
     function refresh() {
       charField.hidden = !opts.character;
       personaField.hidden = !opts.persona;
@@ -2634,13 +2669,22 @@
       if (editor.contentEditable !== String(!locked))
         editor.contentEditable = String(!locked);
       if (delivered && !sent) close.textContent = "Закрыть";
-      send.disabled =
-        !ready ||
-        busy ||
-        sent ||
-        (isForum(profile.value) && !topic.value) ||
-        !editor.textContent.trim() ||
-        !pieces.length;
+      const missing = [];
+      if (!editor.textContent.trim() || !pieces.length) missing.push(editor);
+      if (!profile.value || pending(profile.value)) missing.push(profile);
+      if (!session || !owner() || (profile.value && !allowed(profile.value)) ||
+          (profile.value && !pending(profile.value) && !ready)) missing.push(gear, status);
+      if (ready && isForum(profile.value) && !topic.value) missing.push(topic);
+      const invalid = !ready || missing.length > 0;
+      send.disabled = busy || sent;
+      send.setAttribute("aria-disabled", String(invalid || send.disabled));
+      if (invalid && !send.disabled) send.textContent = "🚫 Отправить в TG";
+      for (const node of [editor, profile, topic, gear, status]) {
+        const highlight = attempted && missing.includes(node);
+        node.classList.toggle("tm-required", highlight);
+        if (highlight) node.setAttribute("aria-invalid", "true");
+        else node.removeAttribute("aria-invalid");
+      }
       if (!busy && !sent && ready && !delivered) {
         const hint = !editor.textContent.trim()
           ? "Добавь текст цитаты."
@@ -2671,8 +2715,7 @@
     const scroll = el("div", "tm-scroll");
     dialog.replaceChildren(header, scroll);
     scroll.append(
-      charField,
-      personaField,
+      names,
       area,
       count,
       meter,
@@ -2705,6 +2748,7 @@
       destinationType.textContent = id ? kinds[kindOf(id)] : "";
       topicField.hidden = !id || !isForum(id);
       topic.replaceChildren();
+      if (isForum(id)) topic.add(new Option("Выберите тему", ""));
       ready =
         !!session &&
         !!id &&
@@ -2736,7 +2780,7 @@
     profile.onchange = choose;
     choose();
     const target = route();
-    if (!fast || send.disabled || !target || target.chat !== profile.value ||
+    if (!fast || send.getAttribute("aria-disabled") === "true" || !target || target.chat !== profile.value ||
         target.topic !== topic.value || remembered.template !== template.value)
       return;
 
@@ -2757,13 +2801,6 @@
         status.replaceChildren();
       }
       await send.onclick();
-      if (sent) {
-        dialog.close();
-        const notice = el("div", "tm-delivered", "✓ Отправлено · " + destination);
-        notice.setAttribute("role", "status");
-        document.body.append(notice);
-        setTimeout(() => notice.remove(), 2600);
-      }
     } finally {
       dialog.classList.remove("tm-fast");
       if (!sent && status.textContent) status.scrollIntoView({ block: "nearest" });

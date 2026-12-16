@@ -659,10 +659,10 @@ dialog.tm-dialog .tm-footer button.menu_button.tm-send {
   border: 1px solid transparent !important;
   box-shadow: 0 2px 6px #0003;
 }
-dialog.tm-dialog .tm-footer button.menu_button.tm-send:disabled {
+dialog.tm-dialog .tm-footer button.menu_button.tm-send[aria-disabled="true"] {
   color: #e0e6ef !important;
-  background: #394554 !important;
-  border-color: #687485 !important;
+  background: color-mix(in srgb, var(--tm-accent, #9fddff) 15%, var(--tm-bg, #252533)) !important;
+  border-color: color-mix(in srgb, var(--tm-accent, #9fddff) 48%, transparent) !important;
   box-shadow: none;
   cursor: not-allowed;
 }
@@ -889,13 +889,32 @@ dialog.tm-dialog.tm-fast {
 .tm-save.tm-holding::after {
   content: "";
   position: absolute;
-  inset: -5px;
-  border-radius: 16px;
-  border: 3px solid #f0dbff;
-  clip-path: inset(100% 0 0);
-  animation: tm-hold 800ms linear forwards;
+  pointer-events: none;
+  right: calc(100% + 18px);
+  top: 10px;
+  width: 68px;
+  height: 16px;
+  border: 3px solid #392e4e;
+  border-radius: 12px;
+  box-shadow: 0 0 0 1px #e6d3ff, 0 2px 6px #0008;
+  background: linear-gradient(#e6c6ff,#e6c6ff) left / 0% 100% no-repeat #392e4e;
+  animation: tm-hold 1s linear forwards;
 }
-@keyframes tm-hold { to { clip-path: inset(0); } }
+@keyframes tm-hold { to { background-size: 100% 100%; } }
 .tm-save.tm-armed { background: #186758; }
 .tm-fast .tm-status { text-align: center; font-size: 16px; line-height: 1.6; }
 .tm-fast .tm-abort { width: 100%; min-height: 44px; margin-top: 10px; }
+
+.tm-names { display:flex; gap:12px; }
+.tm-names > .tm-field { flex:1 1 0; min-width:0; margin-bottom:0; }
+.tm-names > [hidden] { display:none !important; }
+.tm-names input { min-width:0; }
+.tm-format { margin:12px 0; }
+.tm-format > summary { cursor:pointer; padding:9px 0; color:var(--tm-accent, inherit); font-weight:600; }
+.tm-profile-actions { display:flex; flex-wrap:wrap; gap:6px; }
+.tm-settings .tm-profile-actions > button.menu_button {
+  flex:1 1 auto; margin:0; padding:7px 5px; font-size:0.9em; min-height:40px;
+}
+.tm-settings button.tm-connect-button { width:100%; margin-top:10px; }
+.tm-account:empty { display:none; }
+.tm-dialog .tm-required { outline:2px solid #ff918c !important; outline-offset:2px; }
