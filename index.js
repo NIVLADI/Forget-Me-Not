@@ -203,6 +203,178 @@
       link_preview_options: { is_disabled: true },
     });
   }
+  // The undo list lives only in this page, never in extension settings.
+  const trash = new Map();
+  const topicsOf = (key) => prefs().groups?.[key] || [];
+  function storeTopics(key, topics, extra = {}) {
+    save({ groups: { ...prefs().groups, [key]: topics }, ...extra });
+  }
+  function importTopics(key, chat, username, updates) {
+    // Supergroup message IDs increase within the chat. Each bot/chat reads independently.
+    const cursor = prefs().registrationProgress?.[key] || {};
+    let last = cursor.last || 0;
+    const incoming = new Map();
+    for (const { message: m } of updates) {
+      if (
+        String(m?.chat?.id) !== chat ||
+        !m.message_thread_id ||
+        !Number.isSafeInteger(m.message_id)
+      )
+        continue;
+      const match = /^\/register@(\w+)\s+(.+)$/i.exec(m.text || "");
+      if (
+        !match ||
+        match[1].toLowerCase() !== username.toLowerCase() ||
+        !match[2].trim()
+      )
+        continue;
+      if (m.message_id <= (cursor.last || 0) || m.date < (cursor.since || 0))
+        continue;
+      last = Math.max(last, m.message_id);
+      const id = String(m.message_thread_id);
+      if ((incoming.get(id)?.mid || 0) < m.message_id)
+        incoming.set(id, {
+          mid: m.message_id,
+          name: match[2].trim().slice(0, 100),
+        });
+    }
+    const topics = [...topicsOf(key)];
+    for (const [id, { name }] of incoming) {
+      if (!topics.some((t) => t.id === id)) topics.push({ id, name });
+      trash.get(key)?.delete(id);
+    }
+    storeTopics(key, topics, {
+      registrationProgress: {
+        ...prefs().registrationProgress,
+        [key]: last ? { last } : cursor,
+      },
+    });
+    return topics.length;
+  }
+  function topicManager(key, refresh, showBot) {
+    const box = el("details", "tm-manager");
+    const summary = el("summary");
+    const rows = el("div");
+    box.append(summary, rows);
+    const bin = trash.get(key) || new Map();
+    trash.set(key, bin);
+    function paint() {
+      const topics = [...topicsOf(key)];
+      summary.textContent =
+        "Управление темами" +
+        (showBot ? " · бот " + key.split("@")[0] : "") +
+        " (" +
+        topics.length +
+        ")";
+      rows.replaceChildren();
+      function commit(extra = {}) {
+        storeTopics(key, topics, extra);
+        refresh();
+        paint();
+      }
+      function icon(symbol, caption, t, fn) {
+        const b = action(symbol, fn);
+        b.title = caption;
+        b.setAttribute("aria-label", caption + " · " + t.name + " #" + t.id);
+        return b;
+      }
+      function rowFor(t, host) {
+        const row = el("div", "tm-topic-row");
+        const info = el("div", "tm-info");
+        info.append(el("span", "", t.name), el("small", "", "#" + t.id));
+        row.append(info);
+        host.append(row);
+        return row;
+      }
+      if (!topics.length) rows.append(el("p", "tm-muted", "Нет активных тем."));
+      topics.forEach((t, i) => {
+        const row = rowFor(t, rows);
+        const controls = el("div", "tm-tools");
+        const move = (step) => {
+          [topics[i], topics[i + step]] = [topics[i + step], topics[i]];
+          commit();
+        };
+        const up = icon("↑", "Выше", t, () => move(-1)),
+          down = icon("↓", "Ниже", t, () => move(1));
+        up.disabled = i === 0;
+        down.disabled = i === topics.length - 1;
+        const edit = icon("✎", "Переименовать", t, () => {
+          const name = input(t.name);
+          name.maxLength = 100;
+          name.setAttribute("aria-label", "Название темы");
+          const ok = action("Сохранить", () => {
+            if (!name.value.trim()) {
+              name.focus();
+              return;
+            }
+            topics[i] = { ...t, name: name.value.trim() };
+            commit();
+          });
+          name.onkeydown = (e) => {
+            if (e.isComposing) return;
+            if (e.key === "Enter" || e.key === "Escape") {
+              e.preventDefault();
+              e.stopPropagation();
+              if (e.key === "Enter") ok.click();
+              else paint();
+            }
+          };
+          row.classList.add("tm-edit");
+          row.replaceChildren(name, ok, action("Отмена", paint));
+          name.focus();
+          name.select();
+        });
+        const remove = icon("🗑", "Удалить", t, () => {
+          if (
+            !window.confirm(
+              "Убрать «" +
+                t.name +
+                "» из Tavern Memories? В Telegram всё останется. Корзина очистится при перезагрузке страницы.",
+            )
+          )
+            return;
+          bin.set(t.id, { item: { id: t.id, name: t.name }, index: i });
+          topics.splice(i, 1);
+          const lastTopics = { ...prefs().lastTopics };
+          if (lastTopics[key] === t.id) delete lastTopics[key];
+          const extra = { lastTopics };
+          if (prefs().last?.key === key && prefs().last.id === t.id)
+            extra.last = null;
+          // Versions before 0.6 never recorded the ID of registration messages.
+          if (!prefs().registrationProgress?.[key]?.last) {
+            extra.registrationProgress = {
+              ...prefs().registrationProgress,
+              [key]: { since: Math.floor(Date.now() / 1000) },
+            };
+          }
+          commit(extra);
+        });
+        controls.append(up, down, edit, remove);
+        row.append(controls);
+      });
+      if (bin.size) {
+        const deleted = el("details", "tm-trash");
+        deleted.append(
+          el("summary", "", "🗑 Удалённые темы (" + bin.size + ")"),
+          el("p", "tm-muted", "Можно восстановить до перезагрузки страницы."),
+        );
+        for (const { item, index } of bin.values()) {
+          const row = rowFor(item, deleted);
+          row.append(
+            icon("↩ Восстановить", "Восстановить", item, () => {
+              bin.delete(item.id);
+              if (!topics.some((t) => t.id === item.id))
+                topics.splice(index, 0, item);
+              commit();
+            }),
+          );
+        }
+        rows.append(deleted);
+      }
+    }
+    paint();
+    return box;
+  }
   let syncSettings = () => {};
   function settings() {
     const host =
@@ -214,7 +386,7 @@
     root.id = "tm-settings";
     const toggle = el("div", "inline-drawer-toggle inline-drawer-header");
     toggle.append(
-      el("b", "", "🪻 Tavern Memories · 0.5.0 α"),
+      el("b", "", "🪻 Tavern Memories · 0.6.0 α"),
       el("div", "inline-drawer-icon fa-solid fa-circle-chevron-down down"),
     );
     const body = el("div", "inline-drawer-content");
@@ -430,6 +602,8 @@
               return;
             const profiles = { ...savedProfiles() };
             delete profiles[selected];
+            for (const k of trash.keys())
+              if (k.endsWith("@" + selected)) trash.delete(k);
             const without = (map) =>
               Object.fromEntries(
                 Object.entries(map || {}).filter(
@@ -442,6 +616,7 @@
               chatTypes,
               profiles,
               groups: without(prefs().groups),
+              registrationProgress: without(prefs().registrationProgress),
               lastTopics: without(prefs().lastTopics),
               chat: Object.keys(profiles)[0] || "",
               last: null,
@@ -545,9 +720,30 @@
         );
         return;
       }
-      if (!session) return;
       const forum = isForum(selected);
       panel.append(el("div", "tm-destination", kinds[kindOf(selected)]));
+      if (forum) {
+        const keys = session
+          ? [sessionKey(selected)]
+          : Object.keys(prefs().groups || {}).filter((k) =>
+              k.endsWith("@" + selected),
+            );
+        for (const key of keys)
+          panel.append(
+            topicManager(
+              key,
+              () => {
+                if (!session) return;
+                const previous = list.value;
+                topicsFor(list, selected);
+                if (topicsOf(key).some((t) => t.id === previous))
+                  list.value = previous;
+              },
+              keys.length > 1,
+            ),
+          );
+      }
+      if (!session) return;
       if (forum) {
         topicsFor(list, selected);
         panel.append(
@@ -564,28 +760,16 @@
           action(
             "Получить темы",
             run(async () => {
-              const key = sessionKey(selected),
-                topics = [...(prefs().groups?.[key] || [])];
               const updates = await telegram(session, "getUpdates", {
                 timeout: 0,
               });
-              for (const { message: m } of updates) {
-                if (String(m?.chat?.id) !== selected || !m.message_thread_id)
-                  continue;
-                const match = /^\/register@(\w+)\s+(.+)$/i.exec(m.text || "");
-                if (
-                  !match ||
-                  match[1].toLowerCase() !==
-                    session.bot.username.toLowerCase() ||
-                  !match[2].trim()
-                )
-                  continue;
-                const id = String(m.message_thread_id);
-                if (!topics.some((t) => t.id === id))
-                  topics.push({ id, name: match[2].trim().slice(0, 100) });
-              }
-              save({ groups: { ...prefs().groups, [key]: topics } });
-              draw(selected, false, "Тем в профиле · " + topics.length);
+              const total = importTopics(
+                sessionKey(selected),
+                selected,
+                session.bot.username,
+                updates,
+              );
+              draw(selected, false, "Тем в профиле · " + total);
             }),
           ),
           field("Проверка темы", list),

@@ -301,3 +301,53 @@ dialog.tm-dialog[open] {
   line-height: 1.35;
   padding: 4px 0;
 }
+.tm-settings .tm-manager {
+  margin: 10px 0 16px;
+  padding: 8px 10px;
+  background: #a18ac912;
+  border-radius: 10px;
+}
+.tm-manager summary {
+  cursor: pointer;
+  font-weight: 600;
+  line-height: 1.55;
+  padding: 5px 0;
+  overflow-wrap: anywhere;
+}
+.tm-topic-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+  border-top: 1px solid var(--SmartThemeBorderColor, #78658d);
+  padding: 8px 0;
+}
+.tm-topic-row .tm-info {
+  flex: 1 1 105px;
+  overflow-wrap: anywhere;
+  min-width: 0;
+}
+.tm-info small {
+  display: block;
+  opacity: 0.72;
+}
+.tm-tools {
+  display: flex;
+  gap: 4px;
+  flex-wrap: wrap;
+}
+.tm-settings .tm-tools .tm-action {
+  margin: 0;
+  min-width: 34px;
+  padding: 4px;
+  min-height: 36px;
+  font-size: 1.1em;
+}
+.tm-manager .tm-edit input {
+  flex: 1 0 100%;
+  min-width: 0;
+}
+.tm-trash {
+  margin-top: 8px;
+  font-size: 0.95em;
+}

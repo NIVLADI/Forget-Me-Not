@@ -1,6 +1,7 @@
 """Offline UI regression test. Run with Python, Playwright and Chromium."""
 from playwright.sync_api import sync_playwright
-import shutil
+import shutil,time
+updates=[]
 html="""<meta charset=utf-8><div id=extensions_settings2></div>
 <div id=chat><div class=mes mesid=0><span class=name_text>Wyatt</span>
 <div class=mes_text><p>До <strong>А🪻<em>Б</em></strong></p><p>После</p></div></div></div><div id=send_form></div>"""
@@ -22,7 +23,7 @@ with sync_playwright() as pw:
   kind={-23:'group',-10004:'channel',-10005:'channel',-10006:'channel',245:'private'}.get(cid,'supergroup')
   answer={"getMe":{"id":12,"username":"ExampleBot"},"getChat":{"is_forum":cid in [-10001,-10002],"id":cid,"type":kind},
    "getChatMember":{"status":"administrator","can_post_messages":cid!=-10006},
-   "getUpdates":[{"message":{"chat":{"id":-10002},"message_thread_id":i,"text":"/register@"+name+" Тема"}} for i,name in [(5,"ExampleBot"),(6,"OtherBot"),(9,"ExampleBot")]]}
+   "getUpdates":updates+[{"message":{"message_id":100+i,"date":int(time.time())-300,"chat":{"id":-10002},"message_thread_id":i,"text":"/register@"+name+" Тема"}} for i,name in [(5,"ExampleBot"),(6,"OtherBot"),(9,"ExampleBot")]]}
   if method=="sendMessage":sent.append(req.post_data_json)
   result={"ok":not fail,"result":answer.get(method,True)}
   route.fulfill(json=result,headers={"Access-Control-Allow-Origin":"*"})
@@ -249,6 +250,71 @@ with sync_playwright() as pw:
  count=len(requests)
  boot(data)
  assert loc('input[type=password]').input_value()=='' and len(requests)==count
+ # Restoring from the in-memory bin, replay suppression, and a fresh command.
+ page.set_viewport_size({'width':390,'height':750})
+ boot({'chat':'-10002','profiles':{'-10002':'A','-10001':'B'},'groups':{'12@-10001':[{'id':'9','name':'Other'}]},'remember':True})
+ connect()
+ def pull():
+  press('Получить темы')
+  page.get_by_text('Тем в профиле ·',exact=False).wait_for()
+ def active():
+  return page.evaluate("p.tavernMemories.groups['12@-10002']")
+ def remove(name):
+  page.once('dialog',lambda dialog:dialog.accept())
+  press('Удалить · '+name+' #9')
+ def open_manager():
+  loc('.tm-manager > summary').click()
+ pull()
+ open_manager()
+ press('Переименовать · Тема #9')
+ loc('.tm-edit input').fill('Локальное имя')
+ press('Сохранить')
+ press('Выше · Локальное имя #9')
+ assert active()[0]=={'name':'Локальное имя','id':'9'}
+ pull()
+ assert active()[0]['name']=='Локальное имя'
+ select()
+ topic.select_option('9')
+ send()
+ press('Отключить')
+ before=len(requests)
+ open_manager()
+ remove('Локальное имя')
+ assert 'Локальное имя' not in page.evaluate('JSON.stringify(p)')
+ assert '12@-10002' not in page.evaluate('p.tavernMemories.lastTopics')
+ picker=loc('#tm-settings .tm-profile')
+ picker.select_option('-10001')
+ assert not loc('.tm-trash').count()
+ picker.select_option('-10002')
+ open_manager()
+ loc('.tm-trash summary').click()
+ press('Восстановить · Локальное имя #9')
+ assert active()[0]['name']=='Локальное имя'
+ remove('Локальное имя')
+ assert len(requests)==before
+ data=page.evaluate('p.tavernMemories')
+ assert data['groups']['12@-10001'][0]['name']=='Other'
+ boot(data)
+ assert not loc('.tm-trash').count()
+ connect()
+ pull()
+ assert [t['id'] for t in active()]==['5']
+ updates.append({'message':{'chat':{'id':-10002},'message_thread_id':9,'message_id':200,'date':int(time.time()),'text':'/register@ExampleBot Заново'}})
+ pull()
+ assert active()[-1]=={'name':'Заново','id':'9'}
+ open_manager()
+ remove('Заново')
+ updates.append({'message':{'chat':{'id':-10002},'message_thread_id':9,'message_id':201,'date':int(time.time()),'text':'/register@ExampleBot Другая'}})
+ pull()
+ assert active()[-1]['name']=='Другая' and not loc('.tm-trash').count()
+ # Legacy settings without message IDs.
+ boot({'chat':'-10002','profiles':{'-10002':'A'},'groups':{'12@-10002':[{'id':'9','name':'Old'}]}})
+ open_manager()
+ remove('Old')
+ updates.clear()
+ connect()
+ pull()
+ assert not active()
  assert not errors,errors
  print('Chromium OK')
  b.close()
