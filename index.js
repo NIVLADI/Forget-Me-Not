@@ -651,7 +651,7 @@
     root.id = "tm-settings";
     const toggle = el("div", "inline-drawer-toggle inline-drawer-header");
     toggle.append(
-      el("b", "", "🪻 Tavern Memories · 0.10.1 α"),
+      el("b", "", "🪻 Tavern Memories · 0.11.0 α"),
       el("div", "inline-drawer-icon fa-solid fa-circle-chevron-down down"),
     );
     const body = el("div", "inline-drawer-content");
@@ -2076,9 +2076,28 @@
   }
   document.addEventListener("selectionchange", capture);
   window.addEventListener("resize", capture);
+  // SillyTavern stores chat files in separate directories. Names of participants
+  // and the selected persona are deliberately excluded from the identity.
+  function storyKey(context) {
+    const id = context.chatId || context.getCurrentChatId?.();
+    if (id == null || id === "") return "";
+    const group = context.groupId;
+    const directory =
+      group != null && group !== ""
+        ? ["group", String(group)]
+        : ["chat", context.characters?.[context.characterId]?.avatar || ""];
+    return JSON.stringify([...directory, String(id)]);
+  }
+  function storyPatch(key, changes) {
+    const stories = prefs().stories || {};
+    return { stories: { ...stories, [key]: { ...stories[key], ...changes } } };
+  }
   function openMoment({ a, m, r }) {
     if (!a.isConnected) return;
     const context = ctx();
+    const story = storyKey(context);
+    const remembered = story ? prefs().stories?.[story] : null;
+    const route = () => session && remembered?.routes?.[session.bot.id];
     const id = m.getAttribute("mesid") ?? "";
     const msg = id !== "" ? context.chat[Number(id)] : null;
     const stamp = msg?.send_date
@@ -2105,11 +2124,32 @@
     const opts = {
       ...defaults,
       ...Object.fromEntries(flags.map((k) => [k, prefs()[k] ?? defaults[k]])),
-      ...(prefs().recall !== false ? prefs().recent : {}),
+      ...(prefs().recall !== false
+        ? story
+          ? remembered?.flags
+          : prefs().recent
+        : {}),
     };
-    const template = templatePicker(prefs().defaultTemplate);
+    const template = templatePicker(
+      allTemplates().some((t) => t.id === remembered?.template)
+        ? remembered.template
+        : prefs().defaultTemplate,
+    );
     template.onchange = refresh;
-    const profile = profiles(quoteProfile());
+    function storyProfiles(current) {
+      const picker = profiles(current);
+      if (
+        story &&
+        !savedProfiles()[current] &&
+        Object.keys(savedProfiles()).length &&
+        (current || picker.length > 1)
+      ) {
+        picker.prepend(new Option("Выбери профиль", ""));
+        picker.value = "";
+      }
+      return picker;
+    }
+    const profile = storyProfiles(story ? route()?.chat : quoteProfile());
     const excerpt = render(extract(a, r)),
       whole = render(extract(a));
     const area = el("div", "tm-field");
@@ -2223,10 +2263,12 @@
       const oldProfile = profile.value,
         oldTopic = topic.value;
       const next =
-        prefs().chat !== originalChat || originalBot !== session?.bot.id
-          ? quoteProfile()
-          : oldProfile;
-      const fresh = profiles(next);
+        story && originalBot !== session?.bot.id
+          ? route()?.chat || prefs().chat
+          : prefs().chat !== originalChat || originalBot !== session?.bot.id
+            ? quoteProfile()
+            : oldProfile;
+      const fresh = storyProfiles(next);
       const selected = fresh.value;
       profile.replaceChildren(...fresh.children);
       profile.value = selected;
@@ -2246,6 +2288,39 @@
     }
     const note = el("textarea", "text_pole");
     const noteHint = el("div", "tm-muted");
+    const signature = el("textarea", "text_pole tm-signature");
+    signature.rows = 2;
+    signature.placeholder = "#сюжет #любимое";
+    signature.value = remembered?.signature || "";
+    const signatureField = field("Приписка в конце цитаты", signature);
+    let includeSignature = !!remembered?.includeSignature;
+    signatureField.hidden = !includeSignature;
+    function rememberSignature() {
+      if (story)
+        save(
+          storyPatch(story, { signature: signature.value, includeSignature }),
+        );
+    }
+    signature.oninput = rememberSignature;
+    const signatureToggle = check(
+      "Постоянный комментарий",
+      includeSignature,
+      (on) => {
+        includeSignature = on;
+        signatureField.hidden = !on;
+        rememberSignature();
+        refresh();
+        if (on) signature.focus();
+      },
+    );
+    const storyInfo = el(
+      "div",
+      "tm-muted",
+      story
+        ? "Только для этого чата. Сними галочку, чтобы временно отключить."
+        : "Чат не определён. Приписка сохранится только в этом окне.",
+    );
+    signatureField.append(storyInfo);
     note.rows = 2;
     note.placeholder = "Твоя заметка…";
     const topic = el("select", "text_pole");
@@ -2331,13 +2406,28 @@
         sent = true;
         status.textContent = "✓ Момент сохранён в Telegram";
         close.textContent = "Готово";
-        save({
-          ...selectDestination(chat),
-          ...(prefs().remember !== false && isForum(chat)
-            ? { lastTopics: { ...prefs().lastTopics, [key]: dest } }
-            : {}),
-          ...(prefs().recall !== false ? { recent } : {}),
-        });
+        const routePatch = story
+          ? storyPatch(story, {
+              routes: {
+                ...prefs().stories?.[story]?.routes,
+                [session.bot.id]: {
+                  chat,
+                  topic: prefs().remember !== false ? dest : "",
+                },
+              },
+              template: template.value,
+              flags: prefs().recall !== false ? recent : null,
+            })
+          : null;
+        save(
+          routePatch || {
+            ...selectDestination(chat),
+            ...(prefs().remember !== false && isForum(chat)
+              ? { lastTopics: { ...prefs().lastTopics, [key]: dest } }
+              : {}),
+            ...(prefs().recall !== false ? { recent } : {}),
+          },
+        );
         syncSettings();
       } catch {
         status.textContent = delivered
@@ -2377,6 +2467,8 @@
         id,
         note.value.trim(),
       );
+      if (includeSignature && signature.value.trim())
+        payload.text += "\n\n" + signature.value.trim();
       warning.textContent = [
         opts.date && (date || "Дата недоступна, пропускаем"),
         opts.number && (id !== "" ? "#" + id : "Номер недоступен, пропускаем"),
@@ -2473,6 +2565,8 @@
       topicField,
       field("Комментарий · необязательно", note),
       noteHint,
+      signatureToggle,
+      signatureField,
       preview,
       status,
       footer,
@@ -2492,17 +2586,26 @@
         allowed(id) &&
         !pending(id) &&
         (!isForum(id) || topicsFor(topic, id) > 0);
+      if (story && ready && isForum(id)) {
+        const target = route();
+        const desired =
+          prefs().remember !== false && target?.chat === id ? target.topic : "";
+        topic.value = desired || "";
+        if (!topic.value) topic.value = "";
+      }
       status.textContent = !session
         ? "Подключите бота в настройках Tavern Memories."
-        : !owner()
-          ? "В настройках Tavern Memories нажми «Привязать Telegram»."
-          : !allowed(id)
-            ? "Личные сообщения разрешены только владельцу."
-            : pending(id)
-              ? "В настройках профиля нажмите «Подключить / проверить»."
-              : !ready
-                ? "Зарегистрируйте темы этого профиля в настройках."
-                : "";
+        : !id
+          ? "Выбери профиль Telegram для этого чата."
+          : !owner()
+            ? "В настройках Tavern Memories нажми «Привязать Telegram»."
+            : !allowed(id)
+              ? "Личные сообщения разрешены только владельцу."
+              : pending(id)
+                ? "В настройках профиля нажмите «Подключить / проверить»."
+                : !ready
+                  ? "Зарегистрируйте темы этого профиля в настройках."
+                  : "";
       refresh();
     }
     profile.onchange = choose;

@@ -82,7 +82,7 @@ with sync_playwright() as pw:
  assert topic.input_value()=='5'
  y=loc('.tm-header').bounding_box()['y']
  setting('dialog','Добавлять номер сообщения')
- loc('dialog textarea').fill('Тест :з')
+ loc('dialog textarea:not(.tm-signature)').fill('Тест :з')
  loc('.tm-scroll').evaluate('e=>e.scrollTop=e.scrollHeight')
  assert loc('.tm-scroll').evaluate('e=>e.scrollTop')>0 and loc('.tm-header').bounding_box()['y']==y
  d=send()
@@ -136,7 +136,7 @@ with sync_playwright() as pw:
  assert loc('.tm-bubble').count()==1
  loc('.tm-editor').evaluate("""e=>{e.innerHTML='<em>'+ 'я'.repeat(4095)+'👩‍🌾'+'б'.repeat(125)+'</em>';e.dispatchEvent(new Event('input',{bubbles:true}))}""")
  setting('dialog','Сохранять форматирование')
- loc('dialog textarea').fill('<img src=x> Моя заметка')
+ loc('dialog textarea:not(.tm-signature)').fill('<img src=x> Моя заметка')
  assert not loc('.tm-bubble img').count()
  expected=loc('.tm-bubble').all_text_contents()
  assert len(expected)==2 and max(map(len,expected))<=4096
@@ -145,7 +145,7 @@ with sync_playwright() as pw:
  page.once('dialog',lambda d:d.accept())
  press('Разделить и отправить')
  page.get_by_text('Подтверждено 1 из 2',exact=False).wait_for(timeout=7000)
- assert loc('dialog textarea').is_disabled()
+ assert loc('dialog textarea:not(.tm-signature)').is_disabled()
  page.once('dialog',lambda d:d.accept())
  press('Продолжить с части 2')
  press('Готово')
@@ -446,7 +446,7 @@ with sync_playwright() as pw:
  page.set_viewport_size({'width':320,'height':650})
  select()
  loc('.tm-editor').fill('Новая цитата')
- loc('dialog textarea').fill('Моя заметка')
+ loc('dialog textarea:not(.tm-signature)').fill('Моя заметка')
  loc('.tm-preview summary').click()
  press('Настройки Tavern Memories')
  settings='.tm-settings-page'
@@ -467,7 +467,7 @@ with sync_playwright() as pw:
  press('Сохранить профиль')
  page.keyboard.press('Escape')
  assert topic.input_value()=='9' and 'Moon' in profile.inner_text()
- assert loc('.tm-editor').inner_text()=='Новая цитата' and loc('dialog textarea').input_value()=='Моя заметка'
+ assert loc('.tm-editor').inner_text()=='Новая цитата' and loc('dialog textarea:not(.tm-signature)').input_value()=='Моя заметка'
  press('Настройки Tavern Memories')
  loc('.tm-x').click()
  assert topic.input_value()=='9'
@@ -544,7 +544,7 @@ with sync_playwright() as pw:
  select()
  menu=loc('dialog .tm-template')
  assert menu.input_value()==custom
- loc('dialog textarea').fill('Тайна')
+ loc('dialog textarea:not(.tm-signature)').fill('Тайна')
  loc('.tm-preview summary').click()
  loc('.tm-bubble .tm-f-spoiler').first.wait_for()
  for ident in ['book','mini','moon','romance','classic',custom]:
@@ -588,7 +588,7 @@ with sync_playwright() as pw:
  select()
  menu.select_option(label='С нуля')
  loc('.tm-editor').fill('л'*4800)
- loc('dialog textarea').fill('Не входит')
+ loc('dialog textarea:not(.tm-signature)').fill('Не входит')
  assert loc('dialog').get_by_text('Комментарий не отправится',exact=False).is_visible()
  before=len(sent)
  page.once('dialog',lambda d:d.accept())
@@ -618,6 +618,71 @@ with sync_playwright() as pw:
  press('Сбросить все шаблоны')
  assert picker.input_value()=='classic' and picker.locator('option').count()==5
  assert page.evaluate('p.tavernMemories')==dict(original,templates=[],defaultTemplate='classic')
+ assert not errors,errors
+ def story(chat,persona='Liana',group=None):
+  page.evaluate("""([id,name,group])=>{window.baseCtx??=SillyTavern.getContext; SillyTavern.getContext=()=>({...baseCtx(), characterId:0,characters:[{avatar:'wyatt.png'}],chatId:id,groupId:group,name1:name})}""",[chat,persona,group])
+ boot({'chat':'-10002','profiles':{'-10002':'Forest','-23':'Other'},'chatTypes':{'-10002':'forum','-23':'group'},'groups':{'12@-10002':[{'id':'5','name':'A'},{'id':'9','name':'B'}]},'theme':'forest'})
+ page.set_viewport_size({'width':350,'height':750})
+ connect()
+ story('plot1')
+ select()
+ assert not profile.input_value()
+ profile.select_option('-10002')
+ topic.select_option('9')
+ menu.select_option('moon')
+ setting('dialog','Добавлять имя персоны')
+ note=loc('dialog textarea:not(.tm-signature)')
+ sig=loc('dialog .tm-signature')
+ assert not sig.is_visible()
+ note.fill('Один раз')
+ setting('dialog','Постоянный комментарий')
+ sig.fill('#сюжет1 🌿')
+ loc('dialog .tm-preview summary').click()
+ loc('dialog .tm-bubble').wait_for()
+ expected=loc('dialog .tm-bubble').text_content()
+ assert expected.endswith('#сюжет1 🌿') and 'Один раз' in expected
+ assert loc('dialog .tm-count').text_content()==str(len(expected))+' / 4096'
+ press('Настройки Tavern Memories')
+ press('← К цитате')
+ assert topic.input_value()=='9'
+ assert send()['text']==expected
+ story('plot2')
+ select()
+ assert not profile.input_value() and not sig.is_visible() and not sig.input_value()
+ assert menu.input_value()=='classic'
+ profile.select_option('-23')
+ menu.select_option('book')
+ setting('dialog','Постоянный комментарий')
+ sig.fill('#сюжет2')
+ assert send()['text'].endswith('#сюжет2')
+ saved=page.evaluate('p.tavernMemories')
+ assert 'Один раз' not in str(saved)
+ boot(saved)
+ connect()
+ story('plot1','Alice')
+ select()
+ assert profile.input_value()=='-10002' and topic.input_value()=='9' and menu.input_value()=='moon'
+ assert not note.input_value() and sig.input_value()=='#сюжет1 🌿'
+ assert loc('dialog [data-option=persona] input').is_checked()
+ setting('dialog','Постоянный комментарий')
+ assert '#сюжет1' not in send()['text']
+ select()
+ assert not sig.is_visible()
+ setting('dialog','Постоянный комментарий')
+ assert sig.input_value()=='#сюжет1 🌿'
+ sig.fill('#изменено')
+ press('Отмена')
+ select()
+ assert sig.input_value()=='#изменено'
+ press('Отмена')
+ story('plot1',group='group1')
+ select()
+ assert not sig.input_value()
+ press('Отмена')
+ story('plot2')
+ select()
+ assert profile.input_value()=='-23' and menu.input_value()=='book' and sig.input_value()=='#сюжет2'
+ press('Отмена')
  assert not errors,errors
  print('Chromium OK')
  b.close()
