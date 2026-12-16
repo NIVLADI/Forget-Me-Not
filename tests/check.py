@@ -120,6 +120,7 @@ with sync_playwright() as pw:
  select()
  loc('.tm-editor').fill('x'*4097)
  loc('.tm-preview summary').click()
+ loc('.tm-bubble').nth(1).wait_for()
  assert loc('.tm-bubble').count()==2
  assert loc('.tm-primary').is_enabled()
  before=len(sent)
@@ -426,6 +427,39 @@ with sync_playwright() as pw:
  assert not loc('.tm-animated').count()
  send()
  assert page.evaluate('rings')==1
+ assert not errors,errors
+ boot({'chat':'-10002','profiles':{'-10002':'Forest'},'groups':{'12@-10002':[{'id':'5','name':'A'},{'id':'9','name':'B'}]},'theme':'forest'})
+ page.set_viewport_size({'width':320,'height':650})
+ select()
+ loc('.tm-editor').fill('Новая цитата')
+ loc('dialog textarea').fill('Моя заметка')
+ loc('.tm-preview summary').click()
+ press('Настройки Tavern Memories')
+ settings='.tm-settings-page'
+ assert loc(settings+' .tm-shared').count()==1
+ assert loc(settings).evaluate('s=>s.scrollWidth<=s.clientWidth')
+ loc(settings+' input[type=password]').fill('123:FAKE_TEST')
+ press('Подключить / проверить')
+ loc(settings+' .tm-badge').get_by_text('@ExampleBot',exact=False).wait_for()
+ loc(settings+' .tm-theme').select_option('moon')
+ setting(settings,'Добавлять имя персоны')
+ press('← К цитате')
+ assert loc('dialog').get_attribute('data-theme')=='moon'
+ assert 'Liana' in loc('.tm-bubble').inner_text()
+ topic.select_option('9')
+ press('Настройки Tavern Memories')
+ press('Изменить')
+ loc(settings+' input[placeholder="Мои истории"]').fill('Moon')
+ press('Сохранить профиль')
+ page.keyboard.press('Escape')
+ assert topic.input_value()=='9' and 'Moon' in profile.inner_text()
+ assert loc('.tm-editor').inner_text()=='Новая цитата' and loc('dialog textarea').input_value()=='Моя заметка'
+ press('Настройки Tavern Memories')
+ loc('.tm-x').click()
+ assert topic.input_value()=='9'
+ result=send()
+ assert result['message_thread_id']==9 and result['text'].endswith('Моя заметка')
+ assert loc('#tm-settings .tm-theme').input_value()=='moon'
  assert not errors,errors
  print('Chromium OK')
  b.close()

@@ -141,26 +141,26 @@
     behavior.append(el("b", "", "Настройки расширения"));
     for (const [k, name] of Object.entries(labels)) {
       if (local && !flags.includes(k)) continue;
-      (flags.includes(k) ? group : behavior).append(
-        check(name, (local || prefs())[k] ?? defaults[k], (v) => {
-          if (local) {
-            local[k] = v;
-            refresh();
-          } else
-            save({
-              [k]: v,
-              ...(k === "remember"
-                ? !v
-                  ? { last: null, lastTopics: {} }
-                  : {}
-                : k === "recall"
-                  ? { recent: null }
-                  : prefs().recent
-                    ? { recent: { ...prefs().recent, [k]: v } }
-                    : {}),
-            });
-        }),
-      );
+      const row = check(name, (local || prefs())[k] ?? defaults[k], (v) => {
+        if (local) {
+          local[k] = v;
+          refresh();
+        } else
+          save({
+            [k]: v,
+            ...(k === "remember"
+              ? !v
+                ? { last: null, lastTopics: {} }
+                : {}
+              : k === "recall"
+                ? { recent: null }
+                : prefs().recent
+                  ? { recent: { ...prefs().recent, [k]: v } }
+                  : {}),
+          });
+      });
+      row.dataset.option = k;
+      (flags.includes(k) ? group : behavior).append(row);
     }
     if (local) return group;
     const blocks = document.createDocumentFragment();
@@ -610,6 +610,11 @@
     return box;
   }
   let syncSettings = () => {};
+  let sharedSettings, settingsHome;
+  function restoreSettings() {
+    if (sharedSettings && sharedSettings.parentNode !== settingsHome)
+      settingsHome.append(sharedSettings);
+  }
   function settings() {
     const host =
       document.querySelector("#extensions_settings2") ||
@@ -620,7 +625,7 @@
     root.id = "tm-settings";
     const toggle = el("div", "inline-drawer-toggle inline-drawer-header");
     toggle.append(
-      el("b", "", "🪻 Tavern Memories · 0.9.0 α"),
+      el("b", "", "🪻 Tavern Memories · 0.9.1 α"),
       el("div", "inline-drawer-icon fa-solid fa-circle-chevron-down down"),
     );
     const body = el("div", "inline-drawer-content");
@@ -635,7 +640,10 @@
       save({ autoConnect: false });
       draw(prefs().chat, false, "Токен удалён из настроек");
     }
-    body.append(appearance(), panel, options());
+    settingsHome = body;
+    sharedSettings = el("div", "tm-shared");
+    sharedSettings.append(appearance(), panel, options());
+    body.append(sharedSettings);
     function draw(selected = prefs().chat, editing = false, notice = "") {
       panel.replaceChildren(el("b", "", "Telegram"));
       if (!window.isSecureContext) {
@@ -1306,6 +1314,7 @@
   button.onpointerdown = (e) => e.preventDefault();
   dialog.onclose = () => {
     if (dialog.open) return;
+    restoreSettings();
     dialog.oninput = null;
     dialog.oncancel = null;
     saved = null;
@@ -1404,23 +1413,124 @@
     x.setAttribute("aria-label", "Закрыть");
     x.classList.add("tm-x");
     const header = el("header", "tm-header");
-    const theme = themeName();
-    dialog.dataset.theme = theme;
-    dialog.classList.toggle("tm-decor", theme !== "standard");
-    dialog.classList.toggle("tm-animated", animated());
-    if (theme !== "standard") {
-      const emblem = el("span", "tm-emblem", theme === "moon" ? "☾" : "✦");
-      emblem.setAttribute("aria-hidden", "true");
-      header.append(emblem);
-    }
-    header.append(
-      el(
-        "b",
-        "tm-heading",
-        theme === "standard" ? "🪻 Tavern Memories" : "Tavern Memories",
-      ),
-      x,
+    const gear = action("", openSettings);
+    gear.classList.add("tm-gear");
+    gear.title = "Настройки Tavern Memories";
+    gear.setAttribute("aria-label", gear.title);
+    const icon = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+    icon.setAttribute("viewBox", "0 0 24 24");
+    icon.setAttribute("fill", "none");
+    icon.setAttribute("stroke", "currentColor");
+    icon.setAttribute("stroke-width", "1.8");
+    icon.setAttribute("stroke-linejoin", "round");
+    const outline = document.createElementNS(icon.namespaceURI, "path");
+    outline.setAttribute(
+      "d",
+      "M22.67,10.31 22.67,13.69 19.76,13.94 18.86,16.12 20.74,18.35 18.35,20.74 16.12,18.86 13.94,19.76 13.69,22.67 10.31,22.67 10.06,19.76 7.88,18.86 5.65,20.74 3.26,18.35 5.14,16.12 4.24,13.94 1.33,13.69 1.33,10.31 4.24,10.06 5.14,7.88 3.26,5.65 5.65,3.26 7.88,5.14 10.06,4.24 10.31,1.33 13.69,1.33 13.94,4.24 16.12,5.14 18.35,3.26 20.74,5.65 18.86,7.88 19.76,10.06Z",
     );
+    const hub = document.createElementNS(icon.namespaceURI, "circle");
+    hub.setAttribute("cx", "12");
+    hub.setAttribute("cy", "12");
+    hub.setAttribute("r", "3.5");
+    icon.append(outline, hub);
+    icon.setAttribute("aria-hidden", "true");
+    gear.append(icon);
+    const controls = el("div", "tm-controls");
+    controls.append(gear, x);
+    const settingsPage = el("div", "tm-settings tm-scroll tm-settings-page");
+    const back = action("← К цитате", returnToQuote);
+    back.classList.add("tm-back");
+    let inSettings = false,
+      originalChat,
+      originalBot,
+      scrollPosition;
+    const updatedFlags = new Set();
+    function paintHeader() {
+      const theme = themeName();
+      dialog.dataset.theme = theme;
+      dialog.classList.toggle("tm-decor", theme !== "standard");
+      dialog.classList.toggle("tm-animated", animated());
+      header.replaceChildren();
+      header.classList.toggle("tm-config-header", inSettings);
+      if (inSettings) {
+        header.append(back, el("b", "", "Настройки"), x);
+        x.setAttribute("aria-label", "Вернуться к цитате");
+        return;
+      }
+      x.setAttribute("aria-label", "Закрыть");
+      controls.append(x);
+      if (theme !== "standard") {
+        const emblem = el("span", "tm-emblem", theme === "moon" ? "☾" : "✦");
+        emblem.setAttribute("aria-hidden", "true");
+        header.append(emblem);
+      }
+      header.append(
+        el(
+          "b",
+          "tm-heading",
+          theme === "standard" ? "🪻 Tavern Memories" : "Tavern Memories",
+        ),
+        controls,
+      );
+    }
+    paintHeader();
+    x.onclick = () => (inSettings ? returnToQuote() : dialog.close());
+    settingsPage.onchange = (e) => {
+      const key = e.target.closest("[data-option]")?.dataset.option;
+      if (flags.includes(key)) updatedFlags.add(key);
+      if (
+        themeName() !== dialog.dataset.theme ||
+        animated() !== dialog.classList.contains("tm-animated")
+      )
+        paintHeader();
+    };
+    function openSettings() {
+      if (inSettings || busy || delivered || !sharedSettings) return;
+      scrollPosition = scroll.scrollTop;
+      originalChat = prefs().chat;
+      originalBot = session?.bot.id;
+      updatedFlags.clear();
+      inSettings = true;
+      scroll.hidden = true;
+      settingsPage.append(sharedSettings);
+      dialog.append(settingsPage);
+      settingsPage.scrollTop = 0;
+      paintHeader();
+      back.focus({ preventScroll: true });
+    }
+    function returnToQuote() {
+      if (!inSettings) return;
+      inSettings = false;
+      restoreSettings();
+      settingsPage.remove();
+      scroll.hidden = false;
+      paintHeader();
+      for (const key of updatedFlags) {
+        opts[key] = prefs()[key];
+        scroll.querySelector('[data-option="' + key + '"] input').checked =
+          opts[key];
+      }
+      const oldProfile = profile.value,
+        oldTopic = topic.value;
+      const next = prefs().chat !== originalChat ? prefs().chat : oldProfile;
+      const fresh = profiles(next);
+      const selected = fresh.value;
+      profile.replaceChildren(...fresh.children);
+      profile.value = selected;
+      if (!profile.value && profile.options.length) profile.selectedIndex = 0;
+      choose();
+      if (
+        profile.value === oldProfile &&
+        originalBot === session?.bot.id &&
+        isForum(oldProfile)
+      ) {
+        topic.value = oldTopic;
+        if (!topic.value) topic.value = "";
+        refresh();
+      }
+      scroll.scrollTop = scrollPosition;
+      gear.focus({ preventScroll: true });
+    }
     const note = el("textarea", "text_pole");
     note.rows = 2;
     note.placeholder = "Твоя заметка…";
@@ -1592,15 +1702,19 @@
         (isForum(profile.value) && !topic.value) ||
         !editor.textContent.trim() ||
         !pieces.length;
+      gear.disabled = busy || delivered > 0;
       close.disabled = x.disabled = busy;
       profile.disabled = locked || sent || !session;
       topic.disabled = locked || sent || !ready || !isForum(profile.value);
       return pieces;
     }
     dialog.oncancel = (e) => {
-      if (busy) e.preventDefault();
+      if (busy || inSettings) e.preventDefault();
+      if (inSettings) returnToQuote();
     };
-    dialog.oninput = refresh;
+    dialog.oninput = () => {
+      if (!inSettings) refresh();
+    };
     const topicField = field("Тема Telegram", topic);
     const destinationType = el("div", "tm-destination");
     const scroll = el("div", "tm-scroll");

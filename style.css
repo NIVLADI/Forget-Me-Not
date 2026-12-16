@@ -367,7 +367,7 @@ dialog.tm-dialog[open] {
   white-space: normal;
 }
 
-#tm-settings .tm-http-warning {
+.tm-settings .tm-http-warning {
   background: #fff1cf;
   color: #522f00;
   border-left: 4px solid #d98400;
@@ -478,24 +478,6 @@ dialog.tm-dialog.tm-decor {
     text-shadow: 0 0 12px #fff3a0;
   }
 }
-.tm-decor .tm-header .tm-x {
-  position: absolute;
-  z-index: 2;
-  right: 4px;
-  top: 4px;
-  margin: 0;
-  padding: 0;
-  width: 36px;
-  height: 36px;
-  min-width: 36px;
-  display: grid;
-  place-items: center;
-  justify-content: center;
-  border-radius: 50%;
-  color: white;
-  background: #06131dd9;
-  border: 1px solid #fff4;
-}
 .tm-decor .tm-action.tm-primary {
   background: var(--tm-accent);
   color: #101929;
@@ -567,4 +549,86 @@ dialog.tm-dialog.tm-decor {
   white-space: normal;
   min-width: 0;
   overflow-wrap: anywhere;
+}
+.tm-dialog .tm-controls {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex: none;
+}
+.tm-dialog.tm-decor .tm-header .tm-controls {
+  position: absolute;
+  z-index: 2;
+  right: 4px;
+  top: 4px;
+}
+.tm-gear svg {
+  width: 23px;
+  height: 23px;
+  pointer-events: none;
+}
+.tm-dialog .tm-header :is(.tm-x, .tm-gear) {
+  width: 44px;
+  height: 44px;
+  min-width: 44px;
+  min-height: 44px;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  place-items: center;
+  line-height: 1;
+  font-size: 27px;
+  box-sizing: border-box;
+  cursor: pointer;
+}
+.tm-dialog.tm-decor .tm-header :is(.tm-x, .tm-gear) {
+  border-radius: 50%;
+  background: #06131dd9;
+  color: white;
+  border: 1px solid #fff4;
+}
+.tm-dialog.tm-decor .tm-header:not(.tm-config-header) {
+  padding: 43px 0 2px;
+}
+.tm-dialog .tm-header.tm-config-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 4px;
+  padding: 6px 10px;
+  min-height: 0;
+  border-bottom: 1px solid var(--SmartThemeBorderColor, #78658d);
+}
+.tm-dialog .tm-config-header::before,
+.tm-dialog .tm-config-header::after {
+  display: none;
+}
+.tm-dialog .tm-config-header .tm-back {
+  margin: 0;
+  padding: 6px;
+  min-height: 44px;
+  font-size: 14px;
+}
+.tm-dialog .tm-settings-page {
+  overflow-wrap: anywhere;
+  overscroll-behavior: contain;
+}
+.tm-dialog .tm-settings-page .tm-action {
+  white-space: normal;
+  max-width: 100%;
+}
+.tm-dialog .tm-settings-page .tm-field {
+  min-width: 0;
+}
+@media (max-width: 400px) {
+  .tm-dialog:not(.tm-decor) .tm-header {
+    padding: 6px;
+    gap: 4px;
+  }
+  .tm-dialog:not(.tm-decor) .tm-heading {
+    font-size: 15px;
+  }
+  .tm-dialog .tm-settings-page .tm-options {
+    padding: 10px;
+  }
 }
