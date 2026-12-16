@@ -183,8 +183,9 @@ body > .tm-selection-tools {
 .tm-dialog .tm-editor {
   white-space: pre-wrap;
   overflow-wrap: anywhere;
-  min-height: 6em;
-  max-height: 28dvh;
+  min-height: calc(1.5em + 20px);
+  max-height: calc(7.5em + 20px);
+  resize: vertical;
   overflow: auto;
   line-height: 1.5;
 }
@@ -874,7 +875,7 @@ dialog.tm-dialog.tm-fast {
 .tm-delivered {
   position: fixed;
   z-index: 10000;
-  bottom: 14vh;
+  top: max(12px, env(safe-area-inset-top));
   left: 50%;
   transform: translateX(-50%);
   max-width: 88vw;
@@ -918,3 +919,55 @@ dialog.tm-dialog.tm-fast {
 .tm-settings button.tm-connect-button { width:100%; margin-top:10px; }
 .tm-account:empty { display:none; }
 .tm-dialog .tm-required { outline:2px solid #ff918c !important; outline-offset:2px; }
+
+.tm-dialog .tm-editor[style*="height:"] { max-height: none; }
+.tm-dialog textarea.tm-autogrow {
+  field-sizing: content;
+  min-height: calc(1.45em + 20px);
+  line-height: 1.45;
+  max-height: 40dvh;
+  overflow-y: auto;
+}
+.tm-volume:not([hidden]) {
+  display:flex;
+  align-items:center;
+  gap:8px;
+  flex-wrap:wrap;
+  margin:6px 0;
+}
+.tm-volume input[type=range] { flex:1 1 80px; width:0; min-width:65px; }
+.tm-volume output { font-variant-numeric:tabular-nums; min-width:4ch; }
+.tm-volume button { font-size:.9em; }
+.tm-format-fields { padding:6px 0; }
+dialog.tm-dialog.tm-fast[open] {
+  position:static !important;
+  inset:auto !important;
+  flex:none;
+  align-self:center;
+  width:min(96%, 460px) !important;
+  min-height:0 !important;
+  height:auto !important;
+  max-height:none !important;
+  max-width:96%;
+  padding:0 !important;
+  margin:3px auto !important;
+  box-shadow:none;
+  transform:none !important;
+}
+dialog.tm-dialog.tm-fast .tm-scroll {
+  padding:0;
+  flex:none;
+  height:auto !important;
+  min-height:0 !important;
+}
+dialog.tm-dialog.tm-fast .tm-status {
+  display:grid;
+  grid-template-columns:minmax(0,1fr) auto;
+  margin:0;
+  gap:0 10px;
+  text-align:left;
+  padding:6px 12px;
+  font-size:14px;
+}
+.tm-fast .tm-status > div { overflow:hidden; white-space:nowrap; text-overflow:ellipsis; }
+.tm-fast .tm-status .tm-abort { grid-column:2; grid-row:1/3; margin:0; width:auto; }

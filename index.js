@@ -55,13 +55,13 @@
     return l;
   }
   const themes = new Map([
-    ["standard", "Стандартная"],
-    ["lilac", "Сиреневый сад"],
-    ["forest", "Зачарованный лес"],
-    ["iris", "Полуночный вальс"],
-    ["dandelion", "Солнечный шёпот"],
-    ["lycoris", "Багровая разлука"],
-    ["sakura", "Весеннее признание"],
+    ["standard", "🎨 Стандартная"],
+    ["lilac", "🪻 Сиреневый сад"],
+    ["forest", "🍄 Зачарованный лес"],
+    ["iris", "🦋 Полуночный вальс"],
+    ["dandelion", "🌻 Солнечный шёпот"],
+    ["lycoris", "💔 Багровая разлука"],
+    ["sakura", "🌸 Весеннее признание"],
   ]);
   const themeName = () =>
     prefs().theme === "peony" ? "sakura" :
@@ -73,12 +73,32 @@
     for (const [key, name] of themes) picker.add(new Option(name, key));
     picker.value = themeName();
     picker.onchange = () => save({ theme: picker.value });
+    const volume = el("div", "tm-volume");
+    const slider = el("input");
+    slider.type = "range";
+    slider.min = "0";
+    slider.max = "100";
+    slider.value = String(prefs().volume ?? 100);
+    slider.setAttribute("aria-label", "Громкость уведомления");
+    const value = el("output", "", slider.value + "%");
+    slider.oninput = () => {
+      value.textContent = slider.value + "%";
+      save({ volume: Number(slider.value) });
+    };
+    volume.hidden = prefs().sound === false;
+    volume.append(slider, value, action("Прослушать", async () => {
+      const ctx = prepareChime();
+      if (ctx?.state === "suspended") await ctx.resume().catch(() => {});
+      chime(ctx);
+    }));
     section.append(
       el("b", "", "Внешний вид"),
       field("Тема оформления", picker),
-      check("Звук успешной отправки", prefs().sound !== false, (v) =>
-        save({ sound: v }),
-      ),
+      check("Звук успешной отправки", prefs().sound !== false, (v) => {
+        volume.hidden = !v;
+        save({ sound: v });
+      }),
+      volume,
     );
     return section;
   }
@@ -106,6 +126,8 @@
         [1762, 0.04, 0.034],
         [2643, 0.15, 0.017],
       ];
+      const level = (prefs().volume ?? 100) / 100;
+      if (!level) return;
       let last = 0;
       for (let i = 0; i < samples.length; i++) {
         const t = i / rate,
@@ -124,7 +146,7 @@
               (1 - Math.exp(-110 * u)) *
               Math.exp(-3.2 * u);
         }
-        samples[i] = a * Math.min(1, (2 - t) * 10);
+        samples[i] = level * a * Math.min(1, (2 - t) * 10);
       }
       const source = ctx.createBufferSource();
       source.buffer = buffer;
@@ -167,14 +189,13 @@
       row.dataset.option = k;
       (flags.includes(k) ? group : behavior).append(row);
     }
-    if (local) {
-      const fold = el("details", "tm-format");
-      group.firstElementChild.remove();
-      fold.append(el("summary", "", "Оформление цитаты"), group);
-      return fold;
-    }
+    const fold = el("details", local ? "tm-format" : "tm-format tm-options");
+    group.firstElementChild.remove();
+    group.className = "tm-format-fields";
+    fold.append(el("summary", "", "Оформление цитаты"), group);
+    if (local) return fold;
     const blocks = document.createDocumentFragment();
-    blocks.append(behavior, group);
+    blocks.append(behavior, fold);
     return blocks;
   }
   let session = null;
@@ -663,7 +684,7 @@
     root.id = "tm-settings";
     const toggle = el("div", "inline-drawer-toggle inline-drawer-header");
     toggle.append(
-      el("b", "", "🪻 Tavern Memories · 0.16.0 α"),
+      el("b", "", "🪻 Tavern Memories · 0.17.0 α"),
       el("div", "inline-drawer-icon fa-solid fa-circle-chevron-down down"),
     );
     const body = el("div", "inline-drawer-content");
@@ -1208,49 +1229,6 @@
     }
     return box;
   }
-  // Telegram offsets and JS string lengths both use UTF-16 code units.
-  function build(parts, opts, author, persona, date, id, note) {
-    let text = "";
-    const entities = [];
-    function append(value, type) {
-      if (type && value)
-        entities.push({ type, offset: text.length, length: value.length });
-      text += value;
-    }
-    const names = [opts.character && author, opts.persona && persona].filter(
-      Boolean,
-    );
-    append("✦ " + (names.join(" & ") || "Tavern Memories"), "bold");
-    const meta = [opts.date && date, opts.number && id !== "" && "#" + id]
-      .filter(Boolean)
-      .join(" • ");
-    if (meta) {
-      append("\n");
-      append(meta, "italic");
-    }
-    append("\n\n");
-    const quote = { type: "blockquote", offset: text.length, length: 0 };
-    entities.push(quote);
-    for (const p of parts) {
-      if (opts.format && p.value)
-        for (const type of ["bold", "italic"])
-          if (p[type])
-            entities.push({
-              type,
-              offset: text.length,
-              length: p.value.length,
-            });
-      append(p.value);
-    }
-    quote.length = text.length - quote.offset;
-    if (note) {
-      append("\n\n💌 ");
-      append("Заметка", "bold");
-      append("\n");
-      append(note, "italic");
-    }
-    return { text, entities };
-  }
   // Message length is in Unicode code points. Entity offsets stay in UTF-16.
   const limit = 4096;
   const size = (text) => Array.from(text).length;
@@ -1342,93 +1320,56 @@
     run(sep, style),
     slot("persona", style),
   ];
-  const meta = [
-    slot("date", "italic"),
-    run(" • ", "italic"),
-    slot("time", "italic"),
+  const gap = run("\n\n"), nl = run("\n");
+  const quoted = slot("quote", "blockquote"), plain = slot("quote");
+  const memo = slot("note", "italic"), num = slot("number", "italic");
+  const stamp = (sep) => [
+    slot("date", "italic"), run(sep, "italic"), slot("time", "italic"),
+    run(sep + "№", "italic"), num,
   ];
-  const stamp = [...meta, run(" • #", "italic"), slot("number", "italic")];
-  const gap = run("\n\n"),
-    nl = run("\n"),
-    quoteSlot = slot("quote", "blockquote"),
-    memo = slot("note", "italic");
   const presets = [
-    {
-      id: "classic",
-      name: "🪻 Классический",
-      runs: [
-        run("✦ ", "bold"),
-        ...names(" & "),
-        nl,
-        ...stamp,
-        gap,
-        quoteSlot,
-        gap,
-        run("💌 "),
-        run("Заметка", "bold"),
-        nl,
-        memo,
-      ],
-    },
-    {
-      id: "moon",
-      name: "🌙 Лунный",
-      runs: [
-        run("☾ ⋆ "),
-        ...names(" × "),
-        run(" ⋆ ☽"),
-        gap,
-        quoteSlot,
-        gap,
-        run("♡ "),
-        memo,
-        gap,
-        run("┈┈┈ ✧ ┈┈┈"),
-        nl,
-        ...stamp,
-      ],
-    },
-    {
-      id: "book",
-      name: "📖 Книжный",
-      runs: [
-        run("Глава №", "bold"),
-        slot("number", "bold"),
-        nl,
-        ...names(" & ", "italic"),
-        gap,
-        slot("quote"),
-        gap,
-        run("─── ❦ ───"),
-        gap,
-        run("На полях дневника", "bold"),
-        nl,
-        memo,
-        gap,
-        ...meta,
-      ],
-    },
-    {
-      id: "mini",
-      name: "♡ Минимализм",
-      runs: [quoteSlot, gap, run("— "), ...names(" & ", "italic"), gap, memo],
-    },
-    {
-      id: "romance",
-      name: "🕯️ Романтический",
-      runs: [
-        run("୨୧ ─── "),
-        ...names(" & "),
-        run(" ─── ୨୧"),
-        gap,
-        quoteSlot,
-        gap,
-        run("꒰ 💌 ꒱ "),
-        memo,
-        gap,
-        ...meta,
-      ],
-    },
+    { id: "classic", name: "🪻 Классический", runs: [
+      ...names(" & "), nl, ...stamp(" • "), gap, quoted, gap,
+      run("💌 "), run("Заметка", "bold"), nl, slot("note"),
+    ] },
+    { id: "moon", name: "🌙 Лунный", runs: [
+      run("☽  ", "bold"), ...names("  ⟡  "), run("  ☾", "bold"),
+      gap, quoted, gap, run("⊹ ࣪ ˖ ────────── ⊹ ࣪ ˖"), gap,
+      run("✧₊⁺ ", "bold"), memo, gap, ...stamp(" ꙳ "),
+    ] },
+    { id: "book", name: "📖 Страница романа", runs: [
+      run("Глава ", "bold"), slot("number", "bold"), run(".", "bold"),
+      nl, ...names(" и ", "italic"), gap, plain, gap,
+      run("На полях книги…", "bold"), nl, slot("note", "blockquote"),
+      gap, run("└ "), slot("date", "italic"),
+    ] },
+    { id: "letter", name: "💌 Любовное письмо", runs: [
+      run("От: ", "bold"), slot("character"), nl,
+      run("Кому: ", "bold"), slot("persona"), nl,
+      run("Дата: ", "bold"), slot("date"), gap,
+      run("──────────────"), gap, plain, gap,
+      run("──────────────"), gap, run("P.S. ", "bold"), slot("note"),
+    ] },
+    { id: "film", name: "🎞 Кадр из фильма", runs: [
+      run("REC ● "), slot("time"), nl, ...names(" / "), gap, quoted, gap,
+      run("🎬 Кадр №", "italic"), num, nl, run("📅 "), slot("date"),
+      gap, run("── "), slot("note"),
+    ] },
+    { id: "archive", name: "🕯 Тайный архив", runs: [
+      run("▰ АРХИВ ВОСПОМИНАНИЙ", "bold"), gap,
+      run("ДЕЛО №"), slot("number"), nl, slot("date"), run(" — "), slot("time"),
+      gap, run("Участники: ", "bold"), ...names(" & "), gap,
+      run("▸ Фрагмент", "bold"), nl, quoted, gap,
+      run("▸ Личная запись", "bold"), nl, memo,
+    ] },
+    { id: "romance", name: "🌸 Нежность", runs: [
+      run("୨୧ ──────── ୨୧"), gap, ...names("  ♡  "), gap, quoted,
+      gap, run("₊˚⊹ "), memo, gap, run("୨୧ ──────── ୨୧"), nl,
+      slot("date", "italic"), run(" • ", "italic"), slot("time", "italic"),
+    ] },
+    { id: "mini", name: "🖤 Минимализм", runs: [
+      ...names(" & "), gap, plain, gap, run("— ", "italic"), memo,
+    ] },
   ];
   const customTemplates = () => prefs().templates || [];
   const allTemplates = () => [...presets, ...customTemplates()];
@@ -1449,8 +1390,6 @@
     }
   }
   function compileTemplate(t, parts, opts, author, persona, date, id, note) {
-    if (t.id === "classic")
-      return build(parts, opts, author, persona, date, id, note);
     const [day, time] = date.split(" • ");
     const values = {
       character: opts.character && author,
@@ -1488,6 +1427,10 @@
         blank = true;
         continue;
       }
+      if (!keys.length && line[0]?.v === "⊹ ࣪ ˖ ────────── ⊹ ࣪ ˖" &&
+          !values.note && !values.date && !values.number) continue;
+      if (!keys.length && line[0]?.v === "──────────────" &&
+          (chunks.length === 0 || (i > lines.findIndex(l => l.some(r => r.k === "quote")) && !note))) continue;
       if (keys.length && !keys.some((r) => values[r.k])) continue;
       if (
         !keys.length &&
@@ -1510,7 +1453,7 @@
         const r = line[j];
         if (!r.k) {
           let value = r.v;
-          if (/^\s*[&×•·|,/:–—-]\s*[#№]?\s*$/u.test(value)) {
+          if (/^\s*[&×•·|,/:–—⟡꙳♡и-]\s*[#№]?\s*$/u.test(value)) {
             const next = line.slice(j + 1).find((x) => x.k);
             if (next && !values[next.k]) continue;
             if (next && !seen) value = value.match(/[#№]/)?.[0] || "";
@@ -2426,7 +2369,7 @@
     const note = el("textarea", "text_pole");
     const noteHint = el("div", "tm-muted");
     const signature = el("textarea", "text_pole tm-signature");
-    signature.rows = 2;
+    signature.rows = 1;
     signature.placeholder = "#сюжет #любимое";
     signature.value = remembered?.signature || "";
     const signatureField = field("Приписка в конце цитаты", signature);
@@ -2458,7 +2401,19 @@
         : "Чат не определён. Приписка сохранится только в этом окне.",
     );
     signatureField.append(storyInfo);
-    note.rows = 2;
+    note.rows = 1;
+    for (const field of [note, signature]) {
+      field.classList.add("tm-autogrow");
+      if (!CSS.supports("field-sizing", "content")) {
+        const fit = () => {
+          if (!field.clientWidth) return;
+          field.style.height = "auto";
+          field.style.height = field.scrollHeight + 2 + "px";
+        };
+        field.addEventListener("input", fit);
+        field.addEventListener("focus", fit);
+      }
+    }
     note.placeholder = "Твоя заметка…";
     const topic = el("select", "text_pole");
     topic.disabled = true;
@@ -2740,8 +2695,7 @@
       footer,
     );
     hideFlower();
-    dialog.showModal();
-    refresh();
+
     function choose() {
       const id = profile.value;
       delete status.dataset.hint;
@@ -2781,14 +2735,19 @@
     choose();
     const target = route();
     if (!fast || send.getAttribute("aria-disabled") === "true" || !target || target.chat !== profile.value ||
-        target.topic !== topic.value || remembered.template !== template.value)
+        target.topic !== topic.value || remembered.template !== template.value) {
+      dialog.showModal();
       return;
+    }
 
     // Reuse normal validation, duplicate checks and multipart retry controls.
     const destination = [profile.selectedOptions[0]?.textContent,
       isForum(profile.value) && topic.selectedOptions[0]?.textContent]
       .filter(Boolean).join(" · ");
     dialog.classList.add("tm-fast");
+    const anchor = document.querySelector("#form_sheld") || document.querySelector("#send_form");
+    if (anchor) anchor.before(dialog);
+    dialog.show();
     try {
       if (prefs().quickDelay !== false) {
         busy = true;
@@ -2803,7 +2762,13 @@
       await send.onclick();
     } finally {
       dialog.classList.remove("tm-fast");
-      if (!sent && status.textContent) status.scrollIntoView({ block: "nearest" });
+      const reopen = dialog.open && !sent;
+      if (reopen) dialog.close();
+      document.body.append(dialog);
+      if (reopen) {
+        dialog.showModal();
+        if (status.textContent) status.scrollIntoView({ block: "nearest" });
+      }
     }
   }
   settings();
