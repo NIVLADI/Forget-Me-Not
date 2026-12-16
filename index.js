@@ -658,7 +658,7 @@
     root.id = "tm-settings";
     const toggle = el("div", "inline-drawer-toggle inline-drawer-header");
     toggle.append(
-      el("b", "", "🪻 Tavern Memories · 0.15.0 α"),
+      el("b", "", "🪻 Tavern Memories · 0.15.1 α"),
       el("div", "inline-drawer-icon fa-solid fa-circle-chevron-down down"),
     );
     const body = el("div", "inline-drawer-content");
@@ -2025,7 +2025,7 @@
   function launch(fast) {
     if (!saved || dialog.open || button.hidden) return;
     if (saved.story !== storyKey(ctx())) {
-      button.hidden = true;
+      hideFlower();
       saved = null;
       return;
     }
@@ -2070,7 +2070,7 @@
     clearHold();
     if (valid && (elapsed < 450 || elapsed >= 800)) launch(elapsed >= 800);
   };
-  button.hidden = true;
+  hideFlower();
   document.body.append(button, dialog);
   button.onpointerdown = (e) => e.preventDefault();
   dialog.onclose = () => {
@@ -2082,37 +2082,59 @@
     window.getSelection()?.removeAllRanges();
     dialog.replaceChildren();
   };
-  function capture() {
-    if (dialog.open) return;
-    saved = null;
+  function hideFlower() {
+    clearHold();
     button.hidden = true;
-    const s = window.getSelection();
-    if (!s?.rangeCount || s.isCollapsed || !s.toString().trim()) return;
-    const r = s.getRangeAt(0);
-    const owner = (n) =>
-      (n.nodeType === 1 ? n : n.parentElement)?.closest("#chat .mes_text");
-    const a = owner(r.startContainer);
-    if (!a || owner(r.endContainer) !== a) return;
-    const m = a.closest(".mes");
-    if (!m) return;
+    if (button.hidePopover && button.matches(":popover-open")) button.hidePopover();
+  }
+  function capture() {
+    if (dialog.open || hold) return;
+    const selection = getSelection();
+    const r = selection?.rangeCount && !selection.isCollapsed
+      ? selection.getRangeAt(0) : null;
+    const owner = (node) =>
+      (node.nodeType === 1 ? node : node.parentElement)?.closest("#chat .mes_text");
+    const a = r && owner(r.startContainer);
+    const m = a?.closest(".mes");
+    if (!m || owner(r.endContainer) !== a || !r.toString().trim()) {
+      saved = null;
+      hideFlower();
+      return;
+    }
     saved = { story: storyKey(ctx()), a, m, r: r.cloneRange() };
     positionButton();
   }
   function positionButton() {
-    const chat = document.querySelector("#chat");
-    const rect = chat?.getBoundingClientRect();
-    const composer = document
-      .querySelector("#send_form")
-      ?.getBoundingClientRect();
-    const bottom = Math.min(
-      window.innerHeight - 12,
-      composer?.top ?? window.innerHeight - 12,
-    );
-    const edge = rect && rect.width > 60 ? rect.right : innerWidth;
-    button.style.right = Math.max(12, innerWidth - edge + 10) + "px";
-    const anchor = composer?.height && bottom > 80 ? bottom : innerHeight - 60;
-    button.style.bottom = Math.max(12, innerHeight - anchor + 10) + "px";
+    if (!saved || dialog.open || hold) return;
+    if (!saved.a.isConnected || saved.story !== storyKey(ctx())) {
+      saved = null;
+      hideFlower();
+      return;
+    }
+    const viewport = window.visualViewport;
+    const left = viewport?.offsetLeft || 0;
+    const top = viewport?.offsetTop || 0;
+    const right = left + (viewport?.width || innerWidth);
+    const bottom = top + (viewport?.height || innerHeight);
+    const chat = document.querySelector("#chat")?.getBoundingClientRect();
+    const composer = document.querySelector("#send_form")?.getBoundingClientRect();
+    const edge = chat?.width > 60 ? Math.min(chat.right, right) : right;
+    let anchor = bottom - 50;
+    for (const rect of [composer, chat]) {
+      const y = rect === chat ? rect?.bottom : rect?.top;
+      if (rect?.height && y > top + 90 && y <= bottom)
+        anchor = Math.min(anchor, y);
+    }
+    button.style.left = Math.max(left + 8, edge - 56) + "px";
+    button.style.top = Math.max(top + 8, anchor - 56) + "px";
+    if (!button.isConnected) document.body.append(button);
     button.hidden = false;
+    // Manual popovers stay above transformed and clipped mobile chat panels.
+    if (button.showPopover && !button.matches(":popover-open")) {
+      button.setAttribute("popover", "manual");
+      try { button.showPopover(); }
+      catch { button.removeAttribute("popover"); }
+    }
   }
   function waitForSend(status, destination, story) {
     return new Promise((resolve) => {
@@ -2143,7 +2165,12 @@
       cancel.focus();
     });
   }
-  document.addEventListener("selectionchange", capture);
+  document.addEventListener("selectionchange", capture, true);
+  // Mobile selection handles can settle after the final touch event.
+  document.addEventListener("touchend", () => requestAnimationFrame(capture),
+    { capture: true, passive: true });
+  window.visualViewport?.addEventListener("resize", positionButton);
+  window.visualViewport?.addEventListener("scroll", positionButton);
   window.addEventListener("resize", capture);
   // SillyTavern stores chat files in separate directories. Names of participants
   // and the selected persona are deliberately excluded from the identity.
@@ -2669,7 +2696,7 @@
       status,
       footer,
     );
-    button.hidden = true;
+    hideFlower();
     dialog.showModal();
     refresh();
     function choose() {

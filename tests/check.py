@@ -740,5 +740,21 @@ with sync_playwright() as pw:
  assert len(sent)==before+1 and len(warnings)==2
  press('Отмена')
  assert not errors,errors
+ # Reproduce a phone layout with a chat panel stacked above ordinary fixed controls.
+ boot({})
+ page.set_viewport_size({'width':390,'height':800})
+ page.add_style_tag(content="""#chat{position:fixed;inset:0 0 140px;background:#223;z-index:3000}
+ #send_form{position:fixed;inset:auto 0 0;height:140px}""")
+ page.evaluate("""()=>{const p=document.querySelector('.mes_text p'), r=document.createRange();
+ r.setStart(p.firstChild,1);r.setEnd(p.querySelector('em').firstChild,1);
+ getSelection().removeAllRanges();getSelection().addRange(r)}""")
+ loc('.tm-save').wait_for()
+ assert loc('.tm-save').evaluate("""e=>{const r=e.getBoundingClientRect();
+ return r.left>=0 && r.right<=innerWidth && r.top>0 && r.bottom<=660 &&
+ document.elementFromPoint(r.left+22,r.top+22)===e}"""),'flower obscured'
+ loc('.tm-save').click()
+ loc('dialog[open]').wait_for()
+ press('Отмена')
+ assert not errors,errors
  print('Chromium OK')
  b.close()

@@ -1,11 +1,16 @@
-.tm-selection-tools {
-  position: fixed;
-  right: 8px;
-  bottom: 80px;
-  z-index: 1000;
+body > .tm-selection-tools {
+  position: fixed !important;
+  inset: auto;
+  margin: 0;
+  padding: 0;
+  border: none;
+  background: transparent;
+  overflow: visible;
+  width: 44px;
+  height: 44px;
+  z-index: 2147483647;
   display: flex;
-  flex-direction: column-reverse;
-  gap: 7px;
+  pointer-events: auto;
 }
 .tm-selection-tools > button {
   position: relative;
