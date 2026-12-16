@@ -139,6 +139,11 @@
     group.append(el("b", "", "Оформление цитаты"));
     const behavior = el("div", "tm-options tm-behavior");
     behavior.append(el("b", "", "Настройки расширения"));
+    if (!local) behavior.append(check(
+      "Давать 3 секунды на отмену быстрой отправки",
+      prefs().quickDelay !== false,
+      (quickDelay) => save({ quickDelay }),
+    ));
     for (const [k, name] of Object.entries(labels)) {
       if (local && !flags.includes(k)) continue;
       const row = check(name, (local || prefs())[k] ?? defaults[k], (v) => {
@@ -653,7 +658,7 @@
     root.id = "tm-settings";
     const toggle = el("div", "inline-drawer-toggle inline-drawer-header");
     toggle.append(
-      el("b", "", "🪻 Tavern Memories · 0.14.0 α"),
+      el("b", "", "🪻 Tavern Memories · 0.15.0 α"),
       el("div", "inline-drawer-icon fa-solid fa-circle-chevron-down down"),
     );
     const body = el("div", "inline-drawer-content");
@@ -2014,8 +2019,9 @@
   const dialog = el("dialog", "tm-dialog");
   let saved = null;
   const button = el("div", "tm-selection-tools");
-  const flower = action("🪻", () => launch(false));
-  const quick = action("⚡", () => launch(true));
+  const flower = action("🪻", (event) => {
+    if (event.detail === 0 && !hold) launch(false);
+  });
   function launch(fast) {
     if (!saved || dialog.open || button.hidden) return;
     if (saved.story !== storyKey(ctx())) {
@@ -2026,12 +2032,44 @@
     openMoment(saved, fast);
   }
   flower.className = "tm-save";
-  quick.className = "tm-quick";
-  flower.title = "Сохранить момент";
-  quick.title = "Быстрая отправка в Telegram";
-  for (const control of [flower, quick])
-    control.setAttribute("aria-label", control.title);
-  button.append(flower, quick);
+  flower.title = "Открыть цитату · Удерживай 0,8 с для быстрой отправки";
+  flower.setAttribute("aria-label", flower.title);
+  button.append(flower);
+  let hold = null;
+  function clearHold() {
+    if (!hold) return;
+    clearTimeout(hold.timer);
+    hold = null;
+    flower.classList.remove("tm-holding", "tm-armed");
+  }
+  flower.oncontextmenu = (e) => e.preventDefault();
+  flower.onpointerdown = (e) => {
+    if (!e.isPrimary || e.button !== 0 || !saved) return;
+    e.preventDefault();
+    flower.setPointerCapture(e.pointerId);
+    flower.classList.add("tm-holding");
+    hold = {
+      id: e.pointerId, start: performance.now(), selection: saved,
+      timer: setTimeout(() => flower.classList.add("tm-armed"), 800),
+    };
+  };
+  function inside(e) {
+    const rect = flower.getBoundingClientRect();
+    return e.clientX >= rect.left && e.clientX <= rect.right &&
+      e.clientY >= rect.top && e.clientY <= rect.bottom;
+  }
+  flower.onpointermove = (e) => {
+    if (hold?.id === e.pointerId && !inside(e)) clearHold();
+  };
+  flower.onpointercancel = flower.onlostpointercapture = clearHold;
+  window.addEventListener("blur", clearHold);
+  flower.onpointerup = (e) => {
+    if (hold?.id !== e.pointerId) return;
+    const valid = inside(e) && saved === hold.selection;
+    const elapsed = performance.now() - hold.start;
+    clearHold();
+    if (valid && (elapsed < 450 || elapsed >= 800)) launch(elapsed >= 800);
+  };
   button.hidden = true;
   document.body.append(button, dialog);
   button.onpointerdown = (e) => e.preventDefault();
@@ -2070,24 +2108,40 @@
       window.innerHeight - 12,
       composer?.top ?? window.innerHeight - 12,
     );
-    // Use the right gutter only when it is wide enough; otherwise reserve a row above the composer.
-    if (rect && window.innerWidth - rect.right >= 52) {
-      button.style.right =
-        Math.max(8, window.innerWidth - rect.right - 48) + "px";
-      button.style.bottom =
-        Math.max(12, window.innerHeight - bottom + 8) + "px";
-      button.classList.remove("tm-inline");
-      if (button.parentElement !== document.body) document.body.append(button);
-    } else {
-      const form = document.querySelector("#send_form");
-      if (!form?.parentElement) {
-        button.hidden = true;
-        return;
-      }
-      button.classList.add("tm-inline");
-      if (button.nextElementSibling !== form) form.before(button);
-    }
+    const edge = rect && rect.width > 60 ? rect.right : innerWidth;
+    button.style.right = Math.max(12, innerWidth - edge + 10) + "px";
+    const anchor = composer?.height && bottom > 80 ? bottom : innerHeight - 60;
+    button.style.bottom = Math.max(12, innerHeight - anchor + 10) + "px";
     button.hidden = false;
+  }
+  function waitForSend(status, destination, story) {
+    return new Promise((resolve) => {
+      const current = session;
+      const label = el("strong", "", "Отправка через 3 с");
+      const cancel = action("Отменить", () => finish(false));
+      cancel.classList.add("tm-abort");
+      status.replaceChildren(label, el("div", "", destination), cancel);
+      const deadline = performance.now() + 3000;
+      const abort = () => finish(false);
+      function finish(ok) {
+        clearInterval(timer);
+        dialog.removeEventListener("cancel", abort);
+        dialog.removeEventListener("close", abort);
+        document.removeEventListener("visibilitychange", abort);
+        resolve(ok);
+      }
+      const timer = setInterval(() => {
+        if (!dialog.open || document.hidden || session !== current ||
+            storyKey(ctx()) !== story) return finish(false);
+        const left = Math.ceil((deadline - performance.now()) / 1000);
+        if (left <= 0) return finish(true);
+        label.textContent = "Отправка через " + left + " с";
+      }, 100);
+      dialog.addEventListener("cancel", abort);
+      dialog.addEventListener("close", abort);
+      document.addEventListener("visibilitychange", abort);
+      cancel.focus();
+    });
   }
   document.addEventListener("selectionchange", capture);
   window.addEventListener("resize", capture);
@@ -2665,6 +2719,16 @@
       .filter(Boolean).join(" · ");
     dialog.classList.add("tm-fast");
     try {
+      if (prefs().quickDelay !== false) {
+        busy = true;
+        const proceed = await waitForSend(status, destination, story);
+        busy = false;
+        if (!proceed) {
+          dialog.close();
+          return;
+        }
+        status.replaceChildren();
+      }
       await send.onclick();
       if (sent) {
         dialog.close();

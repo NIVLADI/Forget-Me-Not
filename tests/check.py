@@ -43,7 +43,7 @@ with sync_playwright() as pw:
  def select(fast=False):
   page.wait_for_function("() => !document.querySelector('dialog').children.length")
   page.evaluate("""()=>{const r=document.createRange();r.selectNodeContents(document.querySelector('strong'));getSelection().removeAllRanges();getSelection().addRange(r)}""")
-  loc('.tm-quick' if fast else '.tm-save').click()
+  loc('.tm-save').click(delay=900 if fast else 0)
   if fast:return
   loc('dialog[open]').wait_for()
  def press(t):page.get_by_role('button',name=t,exact=True).click()
@@ -255,7 +255,7 @@ with sync_playwright() as pw:
  assert send()['chat_id']=='-23'
  # Opt in only after a successful connection. An ordinary session leaves no token.
  assert 'botToken' not in page.evaluate('p.tavernMemories')
- assert loc('#tm-settings .tm-behavior input').count()==2
+ assert loc('#tm-settings .tm-behavior input').count()==3
  assert loc('#tm-settings .tm-options:not(.tm-connection):not(.tm-behavior) input').count()==5
  press('Отключить')
  setting('#tm-settings','Запомнить токен в SillyTavern')
@@ -722,10 +722,18 @@ with sync_playwright() as pw:
  press('Отмена')
  story('plot1')
  select(True)
- loc('.tm-delivered').wait_for()
+ loc('.tm-abort').wait_for()
+ assert len(sent)==before and 'Forest' in loc('dialog .tm-status').inner_text()
+ press('Отменить')
+ page.wait_for_timeout(3150)
+ assert len(sent)==before
+ select(True)
+ loc('.tm-delivered').wait_for(timeout=6000)
  assert len(sent)==before+1
  assert str(sent[-1]['message_thread_id'])=='5' and sent[-1]['text'].endswith('#изменено')
  assert len(page.evaluate('p.tavernMemories.sentQuotes'))==10
+ setting('#tm-settings','Давать 3 секунды на отмену быстрой отправки')
+ assert page.evaluate('p.tavernMemories.quickDelay')==False
  page.once('dialog',cancel_repeat)
  select(True)
  loc('dialog[open] .tm-send').wait_for()

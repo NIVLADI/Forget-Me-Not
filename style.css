@@ -8,6 +8,11 @@
   gap: 7px;
 }
 .tm-selection-tools > button {
+  position: relative;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
   width: 44px;
   height: 44px;
   min-width: 44px;
@@ -24,15 +29,7 @@
   cursor: pointer;
   box-shadow: 0 2px 8px #0005;
 }
-.tm-selection-tools.tm-inline {
-  flex-direction: row-reverse;
-  position: relative;
-  right: auto;
-  bottom: auto;
-  align-self: flex-end;
-  flex: none;
-  margin: 4px 8px 4px auto;
-}
+
 .tm-selection-tools[hidden] {
   display: none !important;
 }
@@ -228,9 +225,7 @@
 .tm-dialog .tm-x {
   font-size: 1.35em;
 }
-.tm-selection-tools.tm-inline {
-  inset: auto !important;
-}
+
 dialog.tm-dialog {
   padding: 0;
   overflow: hidden;
@@ -862,11 +857,7 @@ dialog.tm-dialog .tm-footer .tm-action:not(.tm-send):enabled {
   fill: currentColor;
 }
 
-.tm-selection-tools .tm-quick {
-  background: #243248;
-  border-color: #bac6d8;
-  font-size: 19px;
-}
+
 dialog.tm-dialog.tm-fast .tm-header,
 dialog.tm-dialog.tm-fast .tm-scroll > :not(.tm-status) {
   display: none !important;
@@ -889,3 +880,17 @@ dialog.tm-dialog.tm-fast {
   color: #b7f4d0;
   pointer-events: none;
 }
+
+.tm-save.tm-holding::after {
+  content: "";
+  position: absolute;
+  inset: -5px;
+  border-radius: 16px;
+  border: 3px solid #f0dbff;
+  clip-path: inset(100% 0 0);
+  animation: tm-hold 800ms linear forwards;
+}
+@keyframes tm-hold { to { clip-path: inset(0); } }
+.tm-save.tm-armed { background: #186758; }
+.tm-fast .tm-status { text-align: center; font-size: 16px; line-height: 1.6; }
+.tm-fast .tm-abort { width: 100%; min-height: 44px; margin-top: 10px; }
