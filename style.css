@@ -848,3 +848,10 @@ dialog.tm-dialog .tm-footer .tm-action:not(.tm-send):enabled {
     margin-top: 18px;
   }
 }
+
+.tm-decor .tm-emblem svg {
+  display: block;
+  width: 21px;
+  height: 21px;
+  fill: currentColor;
+}

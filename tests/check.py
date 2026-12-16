@@ -675,6 +675,15 @@ with sync_playwright() as pw:
  assert not note.input_value() and sig.input_value()=='#сюжет1 🌿'
  assert loc('dialog [data-option=persona] input').is_checked()
  setting('dialog','Постоянный комментарий')
+ warnings=[]
+ def cancel_repeat(d):
+  warnings.append(d.message)
+  d.dismiss()
+ before=len(sent)
+ page.once('dialog',cancel_repeat)
+ press('Отправить в TG')
+ assert len(sent)==before and 'уже отправлялся' in warnings[0]
+ page.once('dialog',lambda d:d.accept())
  assert '#сюжет1' not in send()['text']
  select()
  assert not sig.is_visible()
@@ -694,5 +703,10 @@ with sync_playwright() as pw:
  assert profile.input_value()=='-23' and menu.input_value()=='book' and sig.input_value()=='#сюжет2'
  press('Отмена')
  assert not errors,errors
+ story('plot1')
+ select()
+ topic.select_option('5')
+ assert str(send()['message_thread_id'])=='5'
+ assert len(page.evaluate('p.tavernMemories.sentQuotes'))==3
  print('Chromium OK')
  b.close()

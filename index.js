@@ -651,7 +651,7 @@
     root.id = "tm-settings";
     const toggle = el("div", "inline-drawer-toggle inline-drawer-header");
     toggle.append(
-      el("b", "", "🪻 Tavern Memories · 0.12.1 α"),
+      el("b", "", "🪻 Tavern Memories · 0.13.0 α"),
       el("div", "inline-drawer-icon fa-solid fa-circle-chevron-down down"),
     );
     const body = el("div", "inline-drawer-content");
@@ -2092,6 +2092,23 @@
     const stories = prefs().stories || {};
     return { stories: { ...stories, [key]: { ...stories[key], ...changes } } };
   }
+  const motifs = {
+    lilac: "M16 2A10 10 0 1 0 22 17A10 10 0 0 1 16 2Z",
+    sakura: "M12 22C9 19 1 14 1 8A6 6 0 0 1 12 5A6 6 0 0 1 23 8C23 14 15 19 12 22Z",
+    lycoris: "M11 4Q5 0 2 5Q-2 11 11 21L9 14L12 11L8 9ZM14 4Q20 0 22 5Q26 11 13 21L12 15L16 10L11 8Z",
+    dandelion: "M12 1L15 8L23 9L17 14L19 22L12 18L5 22L7 14L1 9L9 8Z",
+    iris: "M11 11Q1 -3 1 6Q1 12 6 13Q1 17 6 21Q10 22 11 15ZM13 11Q23 -3 23 6Q23 12 18 13Q23 17 18 21Q14 22 13 15ZM11 9H13V18H11Z",
+    forest: "M2 13Q0 13 1 10Q12 -7 23 10Q24 13 22 13ZM9 15H15L17 21Q12 24 7 21ZM6 10a1.4 1.4 0 1 0 2.8 0a1.4 1.4 0 1 0 -2.8 0M11 6a1.5 1.5 0 1 0 3 0a1.5 1.5 0 1 0 -3 0M16 10a1 1 0 1 0 2 0a1 1 0 1 0 -2 0",
+  };
+  // Compact non-cryptographic fingerprint for the last 100 confirmed quotes.
+  function quoteFingerprint(story, destination, topic, editor) {
+    const text = extract(editor).map((part) => part.value).join("").trim().replace(/\s+/gu, " ");
+    const input = JSON.stringify([story, destination, topic, text]);
+    let hash = 14695981039346656037n;
+    for (let i = 0; i < input.length; i++)
+      hash = BigInt.asUintN(64, (hash ^ BigInt(input.charCodeAt(i))) * 1099511628211n);
+    return hash.toString(16);
+  }
   function openMoment({ a, m, r }) {
     if (!a.isConnected) return;
     const context = ctx();
@@ -2209,7 +2226,14 @@
       x.setAttribute("aria-label", "Закрыть");
       controls.append(x);
       if (theme !== "standard") {
-        const emblem = el("span", "tm-emblem", theme === "lilac" ? "☾" : "✦");
+        const emblem = el("span", "tm-emblem");
+        const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+        svg.setAttribute("viewBox", "0 0 24 24");
+        const icon = document.createElementNS(svg.namespaceURI, "path");
+        icon.setAttribute("d", motifs[theme]);
+        icon.setAttribute("fill-rule", "evenodd");
+        svg.append(icon);
+        emblem.append(svg);
         emblem.setAttribute("aria-hidden", "true");
         header.append(emblem);
       }
@@ -2368,6 +2392,10 @@
         chat = profile.value,
         key = sessionKey(chat),
         recent = Object.fromEntries(flags.map((k) => [k, opts[k]]));
+      const fingerprint = story && quoteFingerprint(story, key, dest, editor);
+      if (fingerprint && !delivered && prefs().sentQuotes?.includes(fingerprint) &&
+          !confirm("Этот отрывок из текущего чата уже отправлялся сюда. Отправить ещё раз?"))
+        return;
       if (
         batch.length > 1 &&
         !confirm(
@@ -2405,7 +2433,9 @@
         status.textContent = "✓ Момент сохранён в Telegram";
         close.textContent = "Готово";
         const routePatch = story
-          ? storyPatch(story, {
+          ? {
+              sentQuotes: [...(prefs().sentQuotes || []).filter((v) => v !== fingerprint), fingerprint].slice(-100),
+              ...storyPatch(story, {
               routes: {
                 ...prefs().stories?.[story]?.routes,
                 [session.bot.id]: {
@@ -2415,7 +2445,8 @@
               },
               template: template.value,
               flags: prefs().recall !== false ? recent : null,
-            })
+            }),
+            }
           : null;
         save(
           routePatch || {
