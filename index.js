@@ -164,7 +164,7 @@
     }
     if (local) return group;
     const blocks = document.createDocumentFragment();
-    blocks.append(group, behavior);
+    blocks.append(behavior, group);
     return blocks;
   }
   let session = null;
@@ -639,7 +639,7 @@
   let sharedSettings, settingsHome;
   function restoreSettings() {
     if (sharedSettings && sharedSettings.parentNode !== settingsHome)
-      settingsHome.append(sharedSettings);
+      settingsHome.prepend(sharedSettings);
   }
   function settings() {
     const host =
@@ -651,13 +651,15 @@
     root.id = "tm-settings";
     const toggle = el("div", "inline-drawer-toggle inline-drawer-header");
     toggle.append(
-      el("b", "", "🪻 Tavern Memories · 0.10.0 α"),
+      el("b", "", "🪻 Tavern Memories · 0.10.1 α"),
       el("div", "inline-drawer-icon fa-solid fa-circle-chevron-down down"),
     );
     const body = el("div", "inline-drawer-content");
     root.append(toggle, body);
     host.append(root);
-    const panel = el("div", "tm-options tm-connection");
+    const connection = el("details", "tm-options tm-connection");
+    const panel = el("div", "tm-connect-body");
+    connection.append(el("summary", "", "Настройки подключения"), panel);
     let restoring = false;
     const stored = () => prefs().botToken || "";
     function forget() {
@@ -668,10 +670,10 @@
     }
     settingsHome = body;
     sharedSettings = el("div", "tm-shared");
-    sharedSettings.append(appearance(), panel, options());
-    body.append(templateSettings(), sharedSettings);
+    sharedSettings.append(appearance(), connection, options());
+    body.append(sharedSettings, templateSettings());
     function draw(selected = prefs().chat, editing = false, notice = "") {
-      panel.replaceChildren(el("b", "", "Telegram"));
+      panel.replaceChildren();
       if (!window.isSecureContext) {
         const warning = el(
           "div",
@@ -1620,9 +1622,28 @@
   }
   function templateSettings() {
     const box = el("details", "tm-templates tm-options"),
-      summary = el("summary", "", "Шаблоны сообщений"),
+      summary = el("summary", "", "Конструктор шаблонов"),
       body = el("div");
     box.append(summary, body);
+    function showSample(sample, template) {
+      const payload = compileTemplate(
+        template,
+        [{ value: "Он осторожно переплёл их пальцы." }],
+        {
+          character: true,
+          persona: true,
+          date: true,
+          number: true,
+          format: true,
+        },
+        "Wyatt",
+        "Liana",
+        "15 декабря 2026 г. • 21:54",
+        "179",
+        "Хочу запомнить эту сцену.",
+      );
+      sample.replaceChildren(...splitMessage(payload).map(previewMessage));
+    }
     function list() {
       const picker = templatePicker(prefs().defaultTemplate);
       picker.onchange = () => save({ defaultTemplate: picker.value });
@@ -1640,10 +1661,26 @@
         body.append(el("h4", "", label));
         for (const t of items) {
           const row = el("div", "tm-trow");
-          const copy = action("Копия", () =>
-            edit({ name: t.name + " · копия", runs: t.runs }),
-          );
-          row.append(el("b", "", t.name), copy);
+          const example = el("div", "tm-sample tm-example");
+          example.hidden = true;
+          const view = action("Предпросмотр", () => {
+            const opening = example.hidden;
+            for (const item of body.querySelectorAll(".tm-example"))
+              item.hidden = true;
+            for (const button of body.querySelectorAll(".tm-view")) {
+              button.textContent = "Предпросмотр";
+              button.setAttribute("aria-expanded", "false");
+            }
+            if (opening) {
+              showSample(example, t);
+              example.hidden = false;
+              view.textContent = "Скрыть";
+              view.setAttribute("aria-expanded", "true");
+            }
+          });
+          view.classList.add("tm-view");
+          view.setAttribute("aria-expanded", "false");
+          row.append(el("b", "", t.name), view);
           if (!presets.includes(t))
             row.append(
               action("Изменить", () => edit(t)),
@@ -1658,9 +1695,21 @@
                 list();
               }),
             );
-          body.append(row);
+          body.append(row, example);
         }
       }
+      const reset = action("Сбросить все шаблоны", () => {
+        if (
+          !confirm(
+            "Удалить все свои шаблоны и вернуть «Классический» по умолчанию? Встроенные шаблоны останутся. Отменить удаление нельзя.",
+          )
+        )
+          return;
+        save({ templates: [], defaultTemplate: "classic" });
+        list();
+      });
+      reset.classList.add("tm-reset-templates");
+      body.append(reset);
     }
     function edit(t) {
       const name = input(t.name),
@@ -1715,23 +1764,7 @@
         return result;
       }
       function preview() {
-        const payload = compileTemplate(
-          { runs: read() },
-          [{ value: "Он осторожно переплёл их пальцы." }],
-          {
-            character: true,
-            persona: true,
-            date: true,
-            number: true,
-            format: true,
-          },
-          "Wyatt",
-          "Liana",
-          "15 декабря 2026 г. • 21:54",
-          "179",
-          "Хочу запомнить эту сцену.",
-        );
-        sample.replaceChildren(...splitMessage(payload).map(previewMessage));
+        showSample(sample, { runs: read() });
       }
       function remember() {
         const selection = getSelection();
@@ -1950,6 +1983,25 @@
         action("Отмена", list),
         commit,
       );
+      if (!t.id) {
+        const source = templatePicker("classic");
+        source.prepend(new Option("С нуля", ""));
+        source.value = "";
+        source.onchange = () => {
+          const next = source.value ? findTemplate(source.value) : null;
+          const runs = next ? next.runs : [slot("quote")];
+          draw(runs, runs.length, runs.length, false);
+          record();
+          if (next && !name.value.trim())
+            name.value = next.name.slice(0, 70) + " · копия";
+        };
+        body.prepend(field("Взять за основу", source));
+      } else {
+        const duplicate = action("Создать копию", () =>
+          edit({ name: name.value.slice(0, 70) + " · копия", runs: read() }),
+        );
+        body.append(duplicate);
+      }
       draw(t.runs, t.runs.length, t.runs.length, false);
       record();
       name.focus();

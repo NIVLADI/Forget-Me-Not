@@ -813,3 +813,25 @@ dialog.tm-dialog .tm-footer .tm-action:not(.tm-send):enabled {
   font-size: 0.85em;
   margin: 4px 0;
 }
+.tm-settings .tm-connection > summary {
+  font-weight: 600;
+  cursor: pointer;
+  line-height: 1.55;
+}
+.tm-settings .tm-templates > summary {
+  min-height: 0;
+  line-height: 1.55;
+}
+.tm-settings .tm-example[hidden] {
+  display: none !important;
+}
+.tm-templates .tm-trow .tm-view {
+  font-size: 0.88em;
+  min-height: 36px;
+}
+.tm-settings .tm-templates .tm-reset-templates {
+  margin-top: 18px;
+  width: 100%;
+  border-color: #cf7b7b;
+  white-space: normal;
+}

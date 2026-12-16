@@ -38,6 +38,8 @@ with sync_playwright() as pw:
   page.add_style_tag(path="style.css")
   page.add_script_tag(path="index.js",type="module")
   loc('#tm-settings').wait_for()
+  assert not loc('.tm-connection').evaluate('e=>e.open')
+  loc('.tm-connection > summary').click()
  def select():
   page.wait_for_function("() => !document.querySelector('dialog').children.length")
   page.evaluate("""()=>{const r=document.createRange();r.selectNodeContents(document.querySelector('strong'));getSelection().removeAllRanges();getSelection().addRange(r)}""")
@@ -96,8 +98,8 @@ with sync_playwright() as pw:
  press('Сохранить профиль')
  press('Подключить / проверить')
  press('Получить темы')
- loc('#tm-settings select').last.select_option('9')
- assert loc('#tm-settings select').last.locator('option').count()==3
+ loc('#tm-settings .tm-connection select').last.select_option('9')
+ assert loc('#tm-settings .tm-connection select').last.locator('option').count()==3
  press('Отправить тест в Telegram')
  page.get_by_text('Тест отправлен').wait_for()
  assert sent.pop()['message_thread_id']==9
@@ -212,7 +214,7 @@ with sync_playwright() as pw:
  page.once('dialog',lambda dialog:dialog.accept())
  press('Удалить')
  press('Получить темы')
- loc('#tm-settings select').last.select_option('5')
+ loc('#tm-settings .tm-connection select').last.select_option('5')
  before=sum(u.endswith('/getUpdates') for u in requests)
  def create(address):
   press('＋ Создать')
@@ -503,7 +505,14 @@ with sync_playwright() as pw:
  page.set_viewport_size({'width':350,'height':750})
  connect()
  loc('.tm-templates summary').click()
- loc('.tm-templates .tm-trow').first.get_by_text('Копия').click()
+ assert loc('.tm-shared').evaluate('e=>e.nextElementSibling.classList.contains("tm-templates") && e.children[0].classList.contains("tm-appearance") && e.children[1].classList.contains("tm-connection") && e.children[2].classList.contains("tm-behavior") && e.children[3].classList.contains("tm-options")')
+ assert not loc('.tm-templates').get_by_text('Копия',exact=True).count()
+ for view in loc('.tm-view').all():
+  view.click()
+  assert loc('.tm-example:visible').count()==1 and 'Wyatt' in loc('.tm-example:visible').inner_text()
+  assert loc('.tm-templates select').input_value()=='classic'
+ press('＋ Создать шаблон')
+ loc('.tm-templates select').select_option('classic')
  loc('.tm-templates input').fill('Секрет')
  design=loc('.tm-design')
  def chip(name):design.get_by_text(name,exact=True).click()
@@ -598,6 +607,17 @@ with sync_playwright() as pw:
  highlight(1,4)
  fmt('Курсив')
  assert design.locator('.tm-f-italic.tm-f-bold').inner_text()=='екс'
+ assert not errors,errors
+ loc('.tm-templates').get_by_text('Отмена',exact=True).click()
+ picker.select_option(label='С нуля')
+ original=page.evaluate('p.tavernMemories')
+ page.once('dialog',lambda d:d.dismiss())
+ press('Сбросить все шаблоны')
+ assert page.evaluate('p.tavernMemories')==original
+ page.once('dialog',lambda d:d.accept())
+ press('Сбросить все шаблоны')
+ assert picker.input_value()=='classic' and picker.locator('option').count()==5
+ assert page.evaluate('p.tavernMemories')==dict(original,templates=[],defaultTemplate='classic')
  assert not errors,errors
  print('Chromium OK')
  b.close()
