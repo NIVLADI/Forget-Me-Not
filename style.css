@@ -1,11 +1,16 @@
-.tm-save {
+.tm-selection-tools {
   position: fixed;
   right: 8px;
   bottom: 80px;
   z-index: 1000;
-  width: 38px;
-  height: 38px;
-  min-width: 38px;
+  display: flex;
+  flex-direction: column-reverse;
+  gap: 7px;
+}
+.tm-selection-tools > button {
+  width: 44px;
+  height: 44px;
+  min-width: 44px;
   padding: 0;
   display: grid;
   place-items: center;
@@ -19,7 +24,8 @@
   cursor: pointer;
   box-shadow: 0 2px 8px #0005;
 }
-.tm-save.tm-inline {
+.tm-selection-tools.tm-inline {
+  flex-direction: row-reverse;
   position: relative;
   right: auto;
   bottom: auto;
@@ -27,10 +33,10 @@
   flex: none;
   margin: 4px 8px 4px auto;
 }
-.tm-save[hidden] {
+.tm-selection-tools[hidden] {
   display: none !important;
 }
-.tm-save:focus-visible {
+.tm-selection-tools > button:focus-visible {
   outline: 2px solid #e6d3ff;
   outline-offset: 2px;
 }
@@ -222,7 +228,7 @@
 .tm-dialog .tm-x {
   font-size: 1.35em;
 }
-.tm-save.tm-inline {
+.tm-selection-tools.tm-inline {
   inset: auto !important;
 }
 dialog.tm-dialog {
@@ -854,4 +860,32 @@ dialog.tm-dialog .tm-footer .tm-action:not(.tm-send):enabled {
   width: 21px;
   height: 21px;
   fill: currentColor;
+}
+
+.tm-selection-tools .tm-quick {
+  background: #243248;
+  border-color: #bac6d8;
+  font-size: 19px;
+}
+dialog.tm-dialog.tm-fast .tm-header,
+dialog.tm-dialog.tm-fast .tm-scroll > :not(.tm-status) {
+  display: none !important;
+}
+dialog.tm-dialog.tm-fast {
+  height: auto;
+  max-width: min(90vw, 340px);
+}
+.tm-delivered {
+  position: fixed;
+  z-index: 10000;
+  bottom: 14vh;
+  left: 50%;
+  transform: translateX(-50%);
+  max-width: 88vw;
+  overflow-wrap: anywhere;
+  padding: 12px 18px;
+  border-radius: 14px;
+  background: #192f30;
+  color: #b7f4d0;
+  pointer-events: none;
 }

@@ -647,11 +647,13 @@
       document.querySelector("#extensions_settings");
     if (!host || document.getElementById("tm-settings")) return;
     migrate();
+    if (prefs().sentQuotes?.length > 10)
+      save({ sentQuotes: prefs().sentQuotes.slice(-10) });
     const root = el("div", "inline-drawer tm-settings");
     root.id = "tm-settings";
     const toggle = el("div", "inline-drawer-toggle inline-drawer-header");
     toggle.append(
-      el("b", "", "🪻 Tavern Memories · 0.13.0 α"),
+      el("b", "", "🪻 Tavern Memories · 0.14.0 α"),
       el("div", "inline-drawer-icon fa-solid fa-circle-chevron-down down"),
     );
     const body = el("div", "inline-drawer-content");
@@ -2011,12 +2013,25 @@
   }
   const dialog = el("dialog", "tm-dialog");
   let saved = null;
-  const button = action("🪻", () => {
-    if (saved && !dialog.open) openMoment(saved);
-  });
-  button.className = "tm-save";
-  button.title = "Сохранить момент";
-  button.setAttribute("aria-label", button.title);
+  const button = el("div", "tm-selection-tools");
+  const flower = action("🪻", () => launch(false));
+  const quick = action("⚡", () => launch(true));
+  function launch(fast) {
+    if (!saved || dialog.open || button.hidden) return;
+    if (saved.story !== storyKey(ctx())) {
+      button.hidden = true;
+      saved = null;
+      return;
+    }
+    openMoment(saved, fast);
+  }
+  flower.className = "tm-save";
+  quick.className = "tm-quick";
+  flower.title = "Сохранить момент";
+  quick.title = "Быстрая отправка в Telegram";
+  for (const control of [flower, quick])
+    control.setAttribute("aria-label", control.title);
+  button.append(flower, quick);
   button.hidden = true;
   document.body.append(button, dialog);
   button.onpointerdown = (e) => e.preventDefault();
@@ -2042,7 +2057,7 @@
     if (!a || owner(r.endContainer) !== a) return;
     const m = a.closest(".mes");
     if (!m) return;
-    saved = { a, m, r: r.cloneRange() };
+    saved = { story: storyKey(ctx()), a, m, r: r.cloneRange() };
     positionButton();
   }
   function positionButton() {
@@ -2100,7 +2115,7 @@
     iris: "M11 11Q1 -3 1 6Q1 12 6 13Q1 17 6 21Q10 22 11 15ZM13 11Q23 -3 23 6Q23 12 18 13Q23 17 18 21Q14 22 13 15ZM11 9H13V18H11Z",
     forest: "M2 13Q0 13 1 10Q12 -7 23 10Q24 13 22 13ZM9 15H15L17 21Q12 24 7 21ZM6 10a1.4 1.4 0 1 0 2.8 0a1.4 1.4 0 1 0 -2.8 0M11 6a1.5 1.5 0 1 0 3 0a1.5 1.5 0 1 0 -3 0M16 10a1 1 0 1 0 2 0a1 1 0 1 0 -2 0",
   };
-  // Compact non-cryptographic fingerprint for the last 100 confirmed quotes.
+  // Compact non-cryptographic fingerprint for the last 10 confirmed quotes.
   function quoteFingerprint(story, destination, topic, editor) {
     const text = extract(editor).map((part) => part.value).join("").trim().replace(/\s+/gu, " ");
     const input = JSON.stringify([story, destination, topic, text]);
@@ -2109,7 +2124,7 @@
       hash = BigInt.asUintN(64, (hash ^ BigInt(input.charCodeAt(i))) * 1099511628211n);
     return hash.toString(16);
   }
-  function openMoment({ a, m, r }) {
+  async function openMoment({ a, m, r }, fast = false) {
     if (!a.isConnected) return;
     const context = ctx();
     const story = storyKey(context);
@@ -2434,7 +2449,7 @@
         close.textContent = "Готово";
         const routePatch = story
           ? {
-              sentQuotes: [...(prefs().sentQuotes || []).filter((v) => v !== fingerprint), fingerprint].slice(-100),
+              sentQuotes: [...(prefs().sentQuotes || []).filter((v) => v !== fingerprint), fingerprint].slice(-10),
               ...storyPatch(story, {
               routes: {
                 ...prefs().stories?.[story]?.routes,
@@ -2639,6 +2654,29 @@
     }
     profile.onchange = choose;
     choose();
+    const target = route();
+    if (!fast || send.disabled || !target || target.chat !== profile.value ||
+        target.topic !== topic.value || remembered.template !== template.value)
+      return;
+
+    // Reuse normal validation, duplicate checks and multipart retry controls.
+    const destination = [profile.selectedOptions[0]?.textContent,
+      isForum(profile.value) && topic.selectedOptions[0]?.textContent]
+      .filter(Boolean).join(" · ");
+    dialog.classList.add("tm-fast");
+    try {
+      await send.onclick();
+      if (sent) {
+        dialog.close();
+        const notice = el("div", "tm-delivered", "✓ Отправлено · " + destination);
+        notice.setAttribute("role", "status");
+        document.body.append(notice);
+        setTimeout(() => notice.remove(), 2600);
+      }
+    } finally {
+      dialog.classList.remove("tm-fast");
+      if (!sent && status.textContent) status.scrollIntoView({ block: "nearest" });
+    }
   }
   settings();
   if (!document.getElementById("tm-settings")) {

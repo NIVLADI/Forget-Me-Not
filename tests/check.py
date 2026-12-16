@@ -40,10 +40,11 @@ with sync_playwright() as pw:
   loc('#tm-settings').wait_for()
   assert not loc('.tm-connection').evaluate('e=>e.open')
   loc('.tm-connection > summary').click()
- def select():
+ def select(fast=False):
   page.wait_for_function("() => !document.querySelector('dialog').children.length")
   page.evaluate("""()=>{const r=document.createRange();r.selectNodeContents(document.querySelector('strong'));getSelection().removeAllRanges();getSelection().addRange(r)}""")
-  loc('.tm-save').click()
+  loc('.tm-quick' if fast else '.tm-save').click()
+  if fast:return
   loc('dialog[open]').wait_for()
  def press(t):page.get_by_role('button',name=t,exact=True).click()
  def setting(scope,name):loc(scope).get_by_text(name,exact=True).click()
@@ -708,5 +709,28 @@ with sync_playwright() as pw:
  topic.select_option('5')
  assert str(send()['message_thread_id'])=='5'
  assert len(page.evaluate('p.tavernMemories.sentQuotes'))==3
+ saved=page.evaluate('p.tavernMemories')
+ saved['sentQuotes']=[str(i) for i in range(100)]
+ boot(saved)
+ assert page.evaluate('p.tavernMemories.sentQuotes')==[str(i) for i in range(90,100)]
+ connect()
+ story('new')
+ before=len(sent)
+ select(True)
+ loc('dialog[open] .tm-send').wait_for()
+ assert len(sent)==before
+ press('Отмена')
+ story('plot1')
+ select(True)
+ loc('.tm-delivered').wait_for()
+ assert len(sent)==before+1
+ assert str(sent[-1]['message_thread_id'])=='5' and sent[-1]['text'].endswith('#изменено')
+ assert len(page.evaluate('p.tavernMemories.sentQuotes'))==10
+ page.once('dialog',cancel_repeat)
+ select(True)
+ loc('dialog[open] .tm-send').wait_for()
+ assert len(sent)==before+1 and len(warnings)==2
+ press('Отмена')
+ assert not errors,errors
  print('Chromium OK')
  b.close()
