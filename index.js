@@ -651,7 +651,7 @@
     root.id = "tm-settings";
     const toggle = el("div", "inline-drawer-toggle inline-drawer-header");
     toggle.append(
-      el("b", "", "🪻 Tavern Memories · 0.9.3 α"),
+      el("b", "", "🪻 Tavern Memories · 0.10.0 α"),
       el("div", "inline-drawer-icon fa-solid fa-circle-chevron-down down"),
     );
     const body = el("div", "inline-drawer-content");
@@ -669,7 +669,7 @@
     settingsHome = body;
     sharedSettings = el("div", "tm-shared");
     sharedSettings.append(appearance(), panel, options());
-    body.append(sharedSettings);
+    body.append(templateSettings(), sharedSettings);
     function draw(selected = prefs().chat, editing = false, notice = "") {
       panel.replaceChildren(el("b", "", "Telegram"));
       if (!window.isSecureContext) {
@@ -1285,8 +1285,7 @@
         for (const e of entities) {
           const a = Math.max(left, e.offset),
             b = Math.min(right, e.offset + e.length);
-          if (a < b)
-            clipped.push({ type: e.type, offset: a - left, length: b - a });
+          if (a < b) clipped.push({ ...e, offset: a - left, length: b - a });
         }
         pieces.push({ text: text.slice(left, right), entities: clipped });
       }
@@ -1294,36 +1293,669 @@
     }
     return pieces;
   }
+  // Templates store plain text runs and atomic placeholders, never editor HTML.
+  const variables = {
+    character: "Персонаж",
+    persona: "Персона",
+    date: "Дата",
+    time: "Время",
+    number: "Номер",
+    quote: "Отрывок",
+    note: "Заметка",
+  };
+  const styles = {
+    bold: ["Ж", "Жирный"],
+    italic: ["К", "Курсив"],
+    underline: ["Ч", "Подчёркнутый"],
+    strikethrough: ["З", "Зачёркнутый"],
+    spoiler: ["◩", "Спойлер"],
+    text_link: ["Ссылка", "Ссылка"],
+    code: ["<>", "Моноширинный"],
+    pre: ["{ }", "Блок кода"],
+    blockquote: ["❝", "Цитата"],
+    expandable_blockquote: ["❞", "Сворачиваемая цитата"],
+  };
+  const blockTypes = ["blockquote", "expandable_blockquote"];
+  const codeTypes = ["code", "pre"];
+  const run = (v, ...m) => ({ v, m });
+  const slot = (k, ...m) => ({ k, m });
+  const names = (sep, style = "bold") => [
+    slot("character", style),
+    run(sep, style),
+    slot("persona", style),
+  ];
+  const meta = [
+    slot("date", "italic"),
+    run(" • ", "italic"),
+    slot("time", "italic"),
+  ];
+  const stamp = [...meta, run(" • #", "italic"), slot("number", "italic")];
+  const gap = run("\n\n"),
+    nl = run("\n"),
+    quoteSlot = slot("quote", "blockquote"),
+    memo = slot("note", "italic");
+  const presets = [
+    {
+      id: "classic",
+      name: "🪻 Классический",
+      runs: [
+        run("✦ ", "bold"),
+        ...names(" & "),
+        nl,
+        ...stamp,
+        gap,
+        quoteSlot,
+        gap,
+        run("💌 "),
+        run("Заметка", "bold"),
+        nl,
+        memo,
+      ],
+    },
+    {
+      id: "moon",
+      name: "🌙 Лунный",
+      runs: [
+        run("☾ ⋆ "),
+        ...names(" × "),
+        run(" ⋆ ☽"),
+        gap,
+        quoteSlot,
+        gap,
+        run("♡ "),
+        memo,
+        gap,
+        run("┈┈┈ ✧ ┈┈┈"),
+        nl,
+        ...stamp,
+      ],
+    },
+    {
+      id: "book",
+      name: "📖 Книжный",
+      runs: [
+        run("Глава №", "bold"),
+        slot("number", "bold"),
+        nl,
+        ...names(" & ", "italic"),
+        gap,
+        slot("quote"),
+        gap,
+        run("─── ❦ ───"),
+        gap,
+        run("На полях дневника", "bold"),
+        nl,
+        memo,
+        gap,
+        ...meta,
+      ],
+    },
+    {
+      id: "mini",
+      name: "♡ Минимализм",
+      runs: [quoteSlot, gap, run("— "), ...names(" & ", "italic"), gap, memo],
+    },
+    {
+      id: "romance",
+      name: "🕯️ Романтический",
+      runs: [
+        run("୨୧ ─── "),
+        ...names(" & "),
+        run(" ─── ୨୧"),
+        gap,
+        quoteSlot,
+        gap,
+        run("꒰ 💌 ꒱ "),
+        memo,
+        gap,
+        ...meta,
+      ],
+    },
+  ];
+  const customTemplates = () => prefs().templates || [];
+  const allTemplates = () => [...presets, ...customTemplates()];
+  const findTemplate = (id) =>
+    allTemplates().find((t) => t.id === id) || presets[0];
+  function templatePicker(id) {
+    const select = el("select", "text_pole tm-template");
+    for (const t of allTemplates()) select.add(new Option(t.name, t.id));
+    select.value = findTemplate(id).id;
+    return select;
+  }
+  function safeLink(url) {
+    try {
+      const u = new URL(url);
+      return ["https:", "http:"].includes(u.protocol) ? u.href : "";
+    } catch {
+      return "";
+    }
+  }
+  function compileTemplate(t, parts, opts, author, persona, date, id, note) {
+    if (t.id === "classic")
+      return build(parts, opts, author, persona, date, id, note);
+    const [day, time] = date.split(" • ");
+    const values = {
+      character: opts.character && author,
+      persona: opts.persona && persona,
+      date: opts.date && day,
+      time: opts.date && time,
+      number: opts.number && id !== "" && String(id),
+      note,
+      quote: true,
+    };
+    const lines = [[]];
+    for (const r of t.runs) {
+      if (r.k) {
+        lines.at(-1).push(r);
+        continue;
+      }
+      r.v.split("\n").forEach((v, i) => {
+        if (i) lines.push([]);
+        if (v) lines.at(-1).push({ ...r, v });
+      });
+    }
+    const chunks = [];
+    function append(v, r) {
+      if (!v) return;
+      const prev = chunks.at(-1);
+      if (prev && prev.url === r.url && prev.m.join() === r.m.join())
+        prev.v += v;
+      else chunks.push({ v, m: r.m, url: r.url });
+    }
+    let blank = false;
+    for (let i = 0; i < lines.length; i++) {
+      const line = lines[i],
+        keys = line.filter((r) => r.k);
+      if (!line.length) {
+        blank = true;
+        continue;
+      }
+      if (keys.length && !keys.some((r) => values[r.k])) continue;
+      if (
+        !keys.length &&
+        lines[i + 1]?.some((r) => r.k) &&
+        !lines[i + 1].some((r) => values[r.k])
+      )
+        continue;
+      if (chunks.length) {
+        const previous = chunks.at(-1),
+          first = line[0];
+        const common = previous.m.filter(
+          (mark) =>
+            first.m.includes(mark) && ["pre", ...blockTypes].includes(mark),
+        );
+        append(blank ? "\n\n" : "\n", run("", ...common));
+      }
+      blank = false;
+      let seen = false;
+      for (let j = 0; j < line.length; j++) {
+        const r = line[j];
+        if (!r.k) {
+          let value = r.v;
+          if (/^\s*[&×•·|,/:–—-]\s*[#№]?\s*$/u.test(value)) {
+            const next = line.slice(j + 1).find((x) => x.k);
+            if (next && !values[next.k]) continue;
+            if (next && !seen) value = value.match(/[#№]/)?.[0] || "";
+          }
+          if (
+            /^[#№]$/.test(value) &&
+            line[j + 1]?.k === "number" &&
+            !values.number
+          )
+            continue;
+          append(value, r);
+          continue;
+        }
+        if (!values[r.k]) continue;
+        seen = true;
+        if (r.k !== "quote") {
+          append(values[r.k], r);
+          continue;
+        }
+        for (const p of parts) {
+          const m = new Set(r.m);
+          if (opts.format && !r.m.some((x) => codeTypes.includes(x))) {
+            if (p.bold) m.add("bold");
+            if (p.italic) m.add("italic");
+          }
+          append(p.value, { ...r, m: [...m] });
+        }
+      }
+    }
+    let text = "",
+      block = null;
+    const entities = [];
+    for (const r of chunks) {
+      const offset = text.length,
+        length = r.v.length;
+      text += r.v;
+      const type = r.m.find((x) => blockTypes.includes(x));
+      if (type) {
+        if (block?.type === type) block.length += length;
+        else {
+          block = { type, offset, length };
+          entities.push(block);
+        }
+      } else block = null;
+      for (const mark of r.m) {
+        if (!Object.hasOwn(styles, mark) || blockTypes.includes(mark)) continue;
+        const e = { type: mark, offset, length };
+        if (mark === "text_link") {
+          e.url = safeLink(r.url);
+          if (!e.url) continue;
+        }
+        entities.push(e);
+      }
+    }
+    return { text, entities };
+  }
+  function decorate(n, marks) {
+    for (const key of marks)
+      if (Object.hasOwn(styles, key)) n.classList.add("tm-f-" + key);
+    return n;
+  }
   function previewMessage({ text, entities }) {
     const bubble = el("div", "tm-bubble");
     const events = new Map([
       [0, []],
       [text.length, []],
     ]);
-    for (const { type, offset, length } of entities) {
-      for (const [pos, delta] of [
-        [offset, 1],
-        [offset + length, -1],
+    for (const e of entities) {
+      for (const [pos, on] of [
+        [e.offset, true],
+        [e.offset + e.length, false],
       ]) {
         if (!events.has(pos)) events.set(pos, []);
-        events.get(pos).push([type, delta]);
+        events.get(pos).push([e, on]);
       }
     }
-    const marks = { bold: 0, italic: 0, blockquote: 0 };
-    const block = el("span", "tm-quoted");
-    let last = 0;
+    const active = new Set();
+    let last = 0,
+      block,
+      previous;
     for (const pos of [...events.keys()].sort((a, b) => a - b)) {
       if (pos > last) {
-        const run = el("span", "", text.slice(last, pos));
-        if (marks.bold) run.style.fontWeight = "bold";
-        if (marks.italic) run.style.fontStyle = "italic";
-        if (marks.blockquote && !block.parentNode) bubble.append(block);
-        (marks.blockquote ? block : bubble).append(run);
+        const list = [...active],
+          q = list.find((e) => blockTypes.includes(e.type));
+        if (q && previous !== q) {
+          block = el("span", "tm-quoted");
+          bubble.append(block);
+          if (q.type === "expandable_blockquote") {
+            block.classList.add("tm-folded");
+            const toggle = action("Развернуть цитату", () => {
+              toggle.textContent = blockNode.classList.toggle("tm-folded")
+                ? "Развернуть цитату"
+                : "Свернуть цитату";
+            });
+            const blockNode = block;
+            bubble.append(toggle);
+          }
+        }
+        previous = q;
+        const marks = list
+          .map((e) => e.type)
+          .filter((k) => !blockTypes.includes(k));
+        const n = decorate(el("span", "", text.slice(last, pos)), marks);
+        if (marks.includes("spoiler")) {
+          n.tabIndex = 0;
+          n.setAttribute("role", "button");
+          n.title = "Показать или скрыть спойлер";
+          n.onclick = () => n.classList.toggle("tm-revealed");
+          n.onkeydown = (e) => {
+            if (["Enter", " "].includes(e.key)) {
+              e.preventDefault();
+              n.click();
+            }
+          };
+        }
+        if (marks.includes("text_link"))
+          n.title = list.find((e) => e.type === "text_link").url;
+        (q ? block : bubble).append(n);
       }
-      for (const [type, delta] of events.get(pos)) marks[type] += delta;
+      for (const [e, on] of events.get(pos))
+        on ? active.add(e) : active.delete(e);
       last = pos;
     }
     return bubble;
+  }
+  function templateSettings() {
+    const box = el("details", "tm-templates tm-options"),
+      summary = el("summary", "", "Шаблоны сообщений"),
+      body = el("div");
+    box.append(summary, body);
+    function list() {
+      const picker = templatePicker(prefs().defaultTemplate);
+      picker.onchange = () => save({ defaultTemplate: picker.value });
+      body.replaceChildren(
+        field("Шаблон по умолчанию", picker),
+        action("＋ Создать шаблон", () =>
+          edit({ name: "", runs: [slot("quote")] }),
+        ),
+      );
+      for (const [label, items] of [
+        ["Предустановленные", presets],
+        ["Мои шаблоны", customTemplates()],
+      ]) {
+        if (!items.length) continue;
+        body.append(el("h4", "", label));
+        for (const t of items) {
+          const row = el("div", "tm-trow");
+          const copy = action("Копия", () =>
+            edit({ name: t.name + " · копия", runs: t.runs }),
+          );
+          row.append(el("b", "", t.name), copy);
+          if (!presets.includes(t))
+            row.append(
+              action("Изменить", () => edit(t)),
+              action("Удалить", () => {
+                if (!confirm("Удалить шаблон «" + t.name + "»?")) return;
+                save({
+                  templates: customTemplates().filter((a) => a.id !== t.id),
+                  ...(prefs().defaultTemplate === t.id
+                    ? { defaultTemplate: "classic" }
+                    : {}),
+                });
+                list();
+              }),
+            );
+          body.append(row);
+        }
+      }
+    }
+    function edit(t) {
+      const name = input(t.name),
+        editor = el("div", "text_pole tm-design"),
+        bar = el("div", "tm-tbar"),
+        tokens = el("div", "tm-tbar"),
+        notice = el("div", "tm-status"),
+        sample = el("div", "tm-sample");
+      name.maxLength = 80;
+      editor.contentEditable = "true";
+      editor.setAttribute("role", "textbox");
+      editor.setAttribute("aria-label", "Текст шаблона");
+      editor.setAttribute("aria-multiline", "true");
+      notice.setAttribute("role", "status");
+      let range = null,
+        history = [],
+        index = -1;
+      function read(root = editor, context) {
+        const result = [];
+        function walk(node, marks = [], url) {
+          if (node.nodeType === 3) {
+            if (node.data) result.push({ v: node.data, m: marks, url });
+            return;
+          }
+          if (node.tagName === "BR") {
+            result.push(run("\n"));
+            return;
+          }
+          if (node.dataset?.slot) {
+            result.push({
+              k: node.dataset.slot,
+              m: node.dataset.m.split(" ").filter(Boolean),
+              url: node.dataset.url,
+            });
+            return;
+          }
+          if (node.dataset?.m !== undefined) {
+            marks = node.dataset.m.split(" ").filter(Boolean);
+            url = node.dataset.url;
+          }
+          if (
+            node !== root &&
+            ["DIV", "P"].includes(node.tagName) &&
+            node.previousSibling
+          )
+            result.push(run("\n"));
+          for (const child of node.childNodes) walk(child, marks, url);
+        }
+        const owner = context?.nodeType === 3 ? context.parentElement : context;
+        const attrs = owner?.closest?.("[data-m]")?.dataset;
+        walk(root, attrs?.m.split(" ").filter(Boolean), attrs?.url);
+        return result;
+      }
+      function preview() {
+        const payload = compileTemplate(
+          { runs: read() },
+          [{ value: "Он осторожно переплёл их пальцы." }],
+          {
+            character: true,
+            persona: true,
+            date: true,
+            number: true,
+            format: true,
+          },
+          "Wyatt",
+          "Liana",
+          "15 декабря 2026 г. • 21:54",
+          "179",
+          "Хочу запомнить эту сцену.",
+        );
+        sample.replaceChildren(...splitMessage(payload).map(previewMessage));
+      }
+      function remember() {
+        const selection = getSelection();
+        if (
+          selection.rangeCount &&
+          editor.contains(selection.anchorNode) &&
+          editor.contains(selection.focusNode)
+        )
+          range = selection.getRangeAt(0).cloneRange();
+      }
+      function record() {
+        notice.textContent = "";
+        history.splice(index + 1);
+        history.push(read());
+        if (history.length > 80) history.shift();
+        index = history.length - 1;
+        preview();
+      }
+      function draw(runs, start = runs.length, end = start, focus = true) {
+        const nodes = runs.map((r) => {
+          const n = decorate(
+            el("span", r.k ? "tm-chip" : "", r.k ? variables[r.k] : r.v),
+            r.m,
+          );
+          n.dataset.m = r.m.join(" ");
+          if (r.url) n.dataset.url = r.url;
+          if (r.k) {
+            n.contentEditable = "false";
+            n.dataset.slot = r.k;
+            n.onclick = () => {
+              const sel = getSelection();
+              range = document.createRange();
+              range.selectNode(n);
+              sel.removeAllRanges();
+              sel.addRange(range);
+            };
+          }
+          return n;
+        });
+        editor.replaceChildren(...nodes);
+        range = document.createRange();
+        range.setStart(editor, start);
+        range.setEnd(editor, end);
+        if (focus) {
+          editor.focus({ preventScroll: true });
+          const sel = getSelection();
+          sel.removeAllRanges();
+          sel.addRange(range);
+        }
+        preview();
+      }
+      function replace(transform, select = false) {
+        remember();
+        const before = document.createRange(),
+          after = document.createRange();
+        before.selectNodeContents(editor);
+        after.selectNodeContents(editor);
+        before.setEnd(range.startContainer, range.startOffset);
+        after.setStart(range.endContainer, range.endOffset);
+        const left = read(before.cloneContents()),
+          right = read(after.cloneContents()),
+          mid = transform(
+            read(range.cloneContents(), range.commonAncestorContainer),
+          );
+        if (!mid) return;
+        draw(
+          [...left, ...mid, ...right],
+          left.length + (select ? 0 : mid.length),
+          left.length + mid.length,
+        );
+        record();
+      }
+      function format(key) {
+        replace((selected) => {
+          if (!selected.length) {
+            notice.textContent = "Выдели текст или нажми на переменную.";
+            return;
+          }
+          const off = selected.every((r) => r.m.includes(key));
+          let url;
+          if (key === "text_link" && !off) {
+            const value = prompt("Адрес ссылки", "https://");
+            if (!value) return;
+            url = safeLink(value);
+            if (!url) {
+              notice.textContent = "Укажи ссылку с https:// или http://";
+              return;
+            }
+          }
+          return selected.map((r) => {
+            let m = r.m.filter((k) => k !== key);
+            if (key === "clear") m = [];
+            else if (!off) {
+              if (codeTypes.includes(key)) m = [];
+              else
+                m = m.filter(
+                  (k) =>
+                    !codeTypes.includes(k) &&
+                    !(
+                      blockTypes.includes(key) &&
+                      (blockTypes.includes(k) || k === "text_link")
+                    ) &&
+                    !(key === "text_link" && blockTypes.includes(k)),
+                );
+              m.push(key);
+            }
+            return {
+              ...r,
+              m,
+              url: m.includes("text_link") ? url || r.url : undefined,
+            };
+          });
+        }, true);
+      }
+      function tool(parent, text, label, fn) {
+        const b = action(text, fn);
+        b.title = label;
+        b.setAttribute("aria-label", label);
+        b.onpointerdown = (e) => {
+          remember();
+          e.preventDefault();
+        };
+        b.onmousedown = (e) => e.preventDefault();
+        parent.append(b);
+        return b;
+      }
+      for (const [key, [glyph, label]] of Object.entries(styles)) {
+        const b = tool(bar, glyph, label, () => format(key));
+        if (["bold", "italic", "underline", "strikethrough"].includes(key))
+          decorate(b, [key]);
+      }
+      function undo(d) {
+        if (history[index + d]) draw(history[(index += d)]);
+      }
+      tool(bar, "T×", "Очистить форматирование", () => format("clear"));
+      tool(bar, "↶", "Отменить действие", () => undo(-1));
+      tool(bar, "↷", "Повторить действие", () => undo(1));
+      for (const [k, label] of Object.entries(variables))
+        tool(tokens, label, "Вставить · " + label, () =>
+          replace(() => [slot(k)]),
+        );
+      editor.oninput = () => {
+        remember();
+        record();
+      };
+      editor.onkeyup =
+        editor.onmouseup =
+        editor.onblur =
+        editor.ontouchend =
+          remember;
+      editor.onbeforeinput = (e) => {
+        if (["insertParagraph", "insertLineBreak"].includes(e.inputType)) {
+          e.preventDefault();
+          replace(() => [run("\n")]);
+        }
+        if (["historyUndo", "historyRedo"].includes(e.inputType)) {
+          e.preventDefault();
+          undo(e.inputType === "historyUndo" ? -1 : 1);
+        }
+      };
+      editor.onkeydown = (e) => {
+        if (!e.ctrlKey && !e.metaKey) return;
+        const key = e.key.toLowerCase(),
+          style = { b: "bold", i: "italic", u: "underline" }[key];
+        if (style) {
+          e.preventDefault();
+          format(style);
+        }
+        if (key === "z" || key === "y") {
+          e.preventDefault();
+          undo(key === "y" || e.shiftKey ? 1 : -1);
+        }
+      };
+      editor.onpaste = (e) => {
+        e.preventDefault();
+        replace(() => [run(e.clipboardData.getData("text/plain"))]);
+      };
+      editor.ondrop = (e) => e.preventDefault();
+      const commit = action("Сохранить шаблон", () => {
+        const runs = read(),
+          title = name.value.trim();
+        if (!title) {
+          notice.textContent = "Введи название шаблона.";
+          return;
+        }
+        if (allTemplates().some((a) => a.id !== t.id && a.name === title)) {
+          notice.textContent = "Такое название уже есть.";
+          return;
+        }
+        if (!runs.some((r) => r.k === "quote")) {
+          notice.textContent = "Добавь переменную «Отрывок».";
+          return;
+        }
+        const item = { id: t.id || "custom-" + Date.now(), name: title, runs };
+        save({
+          templates: t.id
+            ? customTemplates().map((a) => (a.id === t.id ? item : a))
+            : [...customTemplates(), item],
+        });
+        list();
+      });
+      commit.classList.add("tm-primary");
+      body.replaceChildren(
+        field("Название шаблона", name),
+        el(
+          "p",
+          "tm-muted",
+          "Выдели текст или нажми на плашку и выбери оформление. Код заменяет остальные стили.",
+        ),
+        bar,
+        editor,
+        tokens,
+        notice,
+        el("b", "", "Предпросмотр"),
+        sample,
+        action("Отмена", list),
+        commit,
+      );
+      draw(t.runs, t.runs.length, t.runs.length, false);
+      record();
+      name.focus();
+    }
+    list();
+    return box;
   }
   const dialog = el("dialog", "tm-dialog");
   let saved = null;
@@ -1423,6 +2055,8 @@
       ...Object.fromEntries(flags.map((k) => [k, prefs()[k] ?? defaults[k]])),
       ...(prefs().recall !== false ? prefs().recent : {}),
     };
+    const template = templatePicker(prefs().defaultTemplate);
+    template.onchange = refresh;
     const profile = profiles(quoteProfile());
     const excerpt = render(extract(a, r)),
       whole = render(extract(a));
@@ -1559,6 +2193,7 @@
       gear.focus({ preventScroll: true });
     }
     const note = el("textarea", "text_pole");
+    const noteHint = el("div", "tm-muted");
     note.rows = 2;
     note.placeholder = "Твоя заметка…";
     const topic = el("select", "text_pole");
@@ -1674,7 +2309,14 @@
       charField.hidden = !opts.character;
       personaField.hidden = !opts.persona;
       const parts = extract(editor);
-      const payload = build(
+      const selectedTemplate = findTemplate(template.value);
+      noteHint.textContent =
+        note.value.trim() && !selectedTemplate.runs.some((r) => r.k === "note")
+          ? "В этом шаблоне нет переменной «Заметка». Комментарий не отправится."
+          : "";
+      noteHint.hidden = !noteHint.textContent;
+      const payload = compileTemplate(
+        selectedTemplate,
         parts,
         opts,
         author.value.trim(),
@@ -1743,6 +2385,7 @@
       }
       gear.disabled = busy || delivered > 0;
       close.disabled = x.disabled = busy;
+      template.disabled = locked;
       profile.disabled = locked || sent || !session;
       topic.disabled = locked || sent || !ready || !isForum(profile.value);
       return pieces;
@@ -1770,12 +2413,14 @@
         editor = next;
         refresh();
       }),
+      field("Шаблон сообщения", template),
       options(opts, refresh),
       warning,
       field("Профиль Telegram", profile),
       destinationType,
       topicField,
       field("Комментарий · необязательно", note),
+      noteHint,
       preview,
       status,
       footer,
