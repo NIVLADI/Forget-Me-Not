@@ -23,7 +23,7 @@ with sync_playwright() as pw:
   kind={-23:'group',-10004:'channel',-10005:'channel',-10006:'channel',245:'private'}.get(cid,'supergroup')
   answer={"getMe":{"id":12,"username":"ExampleBot"},"getChat":{"is_forum":cid in [-10001,-10002],"id":cid,"type":kind},
    "getChatMember":{"status":"administrator","can_post_messages":cid!=-10006},
-   "getUpdates":updates+[{"message":{"message_id":100+i,"date":int(time.time())-300,"chat":{"id":-10002},"message_thread_id":i,"text":"/register@"+name+" Тема"}} for i,name in [(5,"ExampleBot"),(6,"OtherBot"),(9,"ExampleBot")]]}
+   "getUpdates":updates+[{"message":{"from":{"id":245,"is_bot":False},"message_id":100+i,"date":int(time.time())-300,"chat":{"id":-10002},"message_thread_id":i,"text":"/register@"+name+" Тема"}} for i,name in [(5,"ExampleBot"),(6,"OtherBot"),(9,"ExampleBot")]]}
   if method=="sendMessage":sent.append(req.post_data_json)
   result={"ok":not fail,"result":answer.get(method,True)}
   route.fulfill(json=result,headers={"Access-Control-Allow-Origin":"*"})
@@ -31,7 +31,7 @@ with sync_playwright() as pw:
  loc=page.locator
  def boot(data):
   page.goto("http://localhost:8000/")
-  page.evaluate("""data=>{window.p={tavernMemories:data};window.SillyTavern={getContext:()=>({name1:'Liana',name2:'Wyatt',chat:[{send_date:1}],timestampToMoment:()=>({isValid:()=>true,toDate:()=>new Date(2026,11,15),format:()=>'21:54'}),extensionSettings:p,saveSettingsDebounced(){}})}}""",data)
+  page.evaluate("""data=>{window.p={tavernMemories:{telegramOwners:{12:'245'},...data}};window.SillyTavern={getContext:()=>({name1:'Liana',name2:'Wyatt',chat:[{send_date:1}],timestampToMoment:()=>({isValid:()=>true,toDate:()=>new Date(2026,11,15),format:()=>'21:54'}),extensionSettings:p,saveSettingsDebounced(){}})}}""",data)
   page.add_style_tag(path="style.css")
   page.add_script_tag(path="index.js",type="module")
   loc('#tm-settings').wait_for()
@@ -299,12 +299,12 @@ with sync_playwright() as pw:
  connect()
  pull()
  assert [t['id'] for t in active()]==['5']
- updates.append({'message':{'chat':{'id':-10002},'message_thread_id':9,'message_id':200,'date':int(time.time()),'text':'/register@ExampleBot Заново'}})
+ updates.append({'message':{'chat':{'id':-10002},'message_thread_id':9,'from':{'id':245,'is_bot':False},'message_id':200,'date':int(time.time()),'text':'/register@ExampleBot Заново'}})
  pull()
  assert active()[-1]=={'name':'Заново','id':'9'}
  open_manager()
  remove('Заново')
- updates.append({'message':{'chat':{'id':-10002},'message_thread_id':9,'message_id':201,'date':int(time.time()),'text':'/register@ExampleBot Другая'}})
+ updates.append({'message':{'chat':{'id':-10002},'message_thread_id':9,'from':{'id':245,'is_bot':False},'message_id':201,'date':int(time.time()),'text':'/register@ExampleBot Другая'}})
  pull()
  assert active()[-1]['name']=='Другая' and not loc('.tm-trash').count()
  # Legacy settings without message IDs.
@@ -315,6 +315,42 @@ with sync_playwright() as pw:
  connect()
  pull()
  assert not active()
+ updates.clear()
+ boot({'telegramOwners':{},'chat':'-10002','profiles':{'-10002':'Group','246':'Other'},'chatTypes':{'246':'private'}})
+ connect()
+ assert not loc('.tm-command').count()
+ select()
+ assert loc('.tm-primary').is_disabled()
+ press('Отмена')
+ press('Привязать Telegram')
+ command=loc('.tm-owner code').inner_text()
+ assert command not in page.evaluate('JSON.stringify(p)')
+ def start(uid):
+  return {'message':{'chat':{'id':uid,'type':'private'},'from':{'id':uid,'is_bot':False},'text':command}}
+ updates.append(start(245))
+ updates[0]['message']['chat']['type']='group'
+ press('Проверить привязку')
+ page.get_by_text('Подтверждения пока нет',exact=False).wait_for()
+ assert not page.evaluate('p.tavernMemories.telegramOwners')
+ updates.append(start(245))
+ page.once('dialog',lambda dialog:dialog.accept())
+ press('Проверить привязку')
+ loc('.tm-owner').get_by_text('ID 245',exact=False).wait_for()
+ for i,extra in enumerate([{'from':{'id':246,'is_bot':False}}, {}, {'from':{'id':245,'is_bot':True}}, {'from':{'id':245,'is_bot':False},'sender_chat':{'id':-10002}}, {'from':{'id':245,'is_bot':False},'forward_origin':{'type':'user'}}]):
+  updates.append({'message':{'chat':{'id':-10002},'message_thread_id':33,'message_id':300+i,'text':'/register@ExampleBot Чужая',**extra}})
+ pull()
+ assert [t['id'] for t in active()]==['5','9']
+ select()
+ profile.select_option('246')
+ assert loc('.tm-primary').is_disabled()
+ press('Отмена')
+ page.once('dialog',lambda dialog:dialog.accept())
+ press('Снять привязку')
+ assert not page.evaluate('p.tavernMemories.telegramOwners')
+ press('Привязать Telegram')
+ assert command!=loc('.tm-owner code').inner_text()
+ press('Проверить привязку')
+ page.get_by_text('Подтверждения пока нет',exact=False).wait_for()
  assert not errors,errors
  print('Chromium OK')
  b.close()

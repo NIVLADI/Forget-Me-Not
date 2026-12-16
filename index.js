@@ -185,10 +185,161 @@
     select.disabled = !list.length;
     return list.length;
   }
+  // Only accept real Telegram users, never anonymous administrators or forwarded commands.
+  function senderId(m) {
+    if (
+      !m?.from ||
+      m.from.is_bot !== false ||
+      m.sender_chat ||
+      m.forward_origin ||
+      m.forward_date ||
+      m.via_bot ||
+      m.is_automatic_forward ||
+      !Number.isSafeInteger(m.from.id) ||
+      m.from.id <= 0
+    )
+      return null;
+    return String(m.from.id);
+  }
+  function owner() {
+    const id = session && prefs().telegramOwners?.[session.bot.id];
+    return typeof id === "string" && /^[1-9]\d*$/.test(id) ? id : null;
+  }
+  function allowed(chat) {
+    const id = owner();
+    return !!id && (String(chat).startsWith("-") || String(chat) === id);
+  }
+  function ownerControls(panel, run, redraw) {
+    const current = session,
+      botId = current.bot.id;
+    const box = el("div", "tm-owner");
+    panel.append(box);
+    box.append(el("b", "", "Владелец Telegram"));
+    if (owner()) {
+      box.append(
+        el(
+          "p",
+          "tm-muted",
+          "ID " +
+            owner() +
+            " · Только этот пользователь может регистрировать темы и получать личные сообщения. В группах и каналах цитаты видны другим людям.",
+        ),
+        action("Снять привязку", () => {
+          if (
+            !confirm(
+              "Снять привязку владельца? Отправка и регистрация тем будут заблокированы до новой привязки.",
+            )
+          )
+            return;
+          const telegramOwners = { ...prefs().telegramOwners };
+          delete telegramOwners[botId];
+          save({ telegramOwners });
+          redraw();
+        }),
+      );
+      return;
+    }
+    const start = action("Привязать Telegram", () => {
+      const bytes = crypto.getRandomValues(new Uint8Array(16));
+      const code =
+        "tm_" +
+        Array.from(bytes, (b) => b.toString(16).padStart(2, "0")).join("");
+      const expires = Date.now() + 300000;
+      const link = el(
+        "a",
+        "tm-command",
+        "Открыть @" + current.bot.username + " в Telegram ↗",
+      );
+      link.href = "https://t.me/" + current.bot.username + "?start=" + code;
+      link.target = "_blank";
+      link.rel = "noopener noreferrer";
+      const hint = el(
+        "p",
+        "tm-muted",
+        "Ссылка действует 5 минут. Не пересылай её. Нажми Start в личном чате с ботом, затем вернись сюда. Если Start не появился, отправь боту эту команду вручную.",
+      );
+      const info = el("div", "tm-status");
+      info.setAttribute("role", "status");
+      const verify = action(
+        "Проверить привязку",
+        run(async () => {
+          const expired = () =>
+            Date.now() >= expires ||
+            current !== session ||
+            !box.isConnected ||
+            !!owner();
+          if (expired()) {
+            info.textContent = "Создай новую ссылку.";
+            return;
+          }
+          let updates;
+          try {
+            updates = await telegram(current, "getUpdates", { timeout: 0 });
+          } catch {
+            info.textContent =
+              "Не удалось получить команды. Проверь сеть и убедись, что этот бот не используется другим сервисом.";
+            return;
+          }
+          if (expired()) {
+            info.textContent = "Создай новую ссылку.";
+            return;
+          }
+          const matches = updates
+            .map((u) => u.message)
+            .filter(
+              (m) =>
+                m?.chat?.type === "private" &&
+                senderId(m) === String(m.chat.id) &&
+                m.text === "/start " + code,
+            );
+          if (!matches.length) {
+            info.textContent =
+              "Подтверждения пока нет. Отправь команду в личном чате и повтори проверку.";
+            return;
+          }
+          const id = senderId(matches[0]);
+          if (matches.some((m) => senderId(m) !== id)) {
+            info.textContent = "Несколько отправителей. Создай новую ссылку.";
+            return;
+          }
+          const user = matches[0].from;
+          const label = user.username
+            ? "@" + user.username
+            : user.first_name || "Telegram";
+          if (
+            !confirm(
+              "Привязать аккаунт " +
+                label +
+                " (ID " +
+                id +
+                ")? Подтверди, только если это твой аккаунт.",
+            ) ||
+            expired()
+          )
+            return;
+          save({ telegramOwners: { ...prefs().telegramOwners, [botId]: id } });
+          redraw();
+        }),
+      );
+      box.replaceChildren(
+        link,
+        hint,
+        el("code", "tm-command", "/start " + code),
+        verify,
+        action("Новая ссылка", () => start.click()),
+        info,
+      );
+    });
+    box.append(
+      el("p", "tm-muted", "До привязки отправка и регистрация тем отключены."),
+      start,
+    );
+  }
   async function sendTo(chat, topic, payload) {
     const s = session;
     if (
       !s ||
+      !allowed(chat) ||
       !savedProfiles()[chat] ||
       pending(chat) ||
       (isForum(chat)
@@ -211,11 +362,14 @@
   }
   function importTopics(key, chat, username, updates) {
     // Supergroup message IDs increase within the chat. Each bot/chat reads independently.
+    const trusted = owner();
+    if (!trusted || key !== sessionKey(chat)) throw Error();
     const cursor = prefs().registrationProgress?.[key] || {};
     let last = cursor.last || 0;
     const incoming = new Map();
     for (const { message: m } of updates) {
       if (
+        senderId(m) !== trusted ||
         String(m?.chat?.id) !== chat ||
         !m.message_thread_id ||
         !Number.isSafeInteger(m.message_id)
@@ -386,7 +540,7 @@
     root.id = "tm-settings";
     const toggle = el("div", "inline-drawer-toggle inline-drawer-header");
     toggle.append(
-      el("b", "", "🪻 Tavern Memories · 0.6.0 α"),
+      el("b", "", "🪻 Tavern Memories · 0.7.0 α"),
       el("div", "inline-drawer-icon fa-solid fa-circle-chevron-down down"),
     );
     const body = el("div", "inline-drawer-content");
@@ -710,6 +864,16 @@
         }),
       );
       panel.append(connect, status);
+      if (session)
+        ownerControls(
+          panel,
+          (fn) =>
+            run(async () => {
+              status.textContent = "";
+              await fn();
+            }),
+          () => draw(selected),
+        );
       if (pending(selected)) {
         panel.append(
           el(
@@ -743,7 +907,19 @@
             ),
           );
       }
-      if (!session) return;
+      if (!session || !owner()) return;
+      if (!allowed(selected)) {
+        panel.append(
+          el(
+            "p",
+            "tm-status",
+            "Личные сообщения разрешены только владельцу. Выбери профиль с ID " +
+              owner() +
+              ".",
+          ),
+        );
+        return;
+      }
       if (forum) {
         topicsFor(list, selected);
         panel.append(
@@ -760,9 +936,13 @@
           action(
             "Получить темы",
             run(async () => {
+              const active = session,
+                expected = owner();
               const updates = await telegram(session, "getUpdates", {
                 timeout: 0,
               });
+              if (!expected || session !== active || owner() !== expected)
+                return;
               const total = importTopics(
                 sessionKey(selected),
                 selected,
@@ -1171,15 +1351,20 @@
       ready =
         !!session &&
         !!id &&
+        allowed(id) &&
         !pending(id) &&
         (!isForum(id) || topicsFor(topic, id) > 0);
       status.textContent = !session
         ? "Подключите бота в настройках Tavern Memories."
-        : pending(id)
-          ? "В настройках профиля нажмите «Подключить / проверить»."
-          : !ready
-            ? "Зарегистрируйте темы этого профиля в настройках."
-            : "";
+        : !owner()
+          ? "В настройках Tavern Memories нажми «Привязать Telegram»."
+          : !allowed(id)
+            ? "Личные сообщения разрешены только владельцу."
+            : pending(id)
+              ? "В настройках профиля нажмите «Подключить / проверить»."
+              : !ready
+                ? "Зарегистрируйте темы этого профиля в настройках."
+                : "";
       refresh();
     }
     profile.onchange = choose;

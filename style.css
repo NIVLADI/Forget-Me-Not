@@ -351,3 +351,17 @@ dialog.tm-dialog[open] {
   margin-top: 8px;
   font-size: 0.95em;
 }
+.tm-owner {
+  border-top: 1px solid var(--SmartThemeBorderColor, #78658d);
+  padding: 12px 0;
+  margin-top: 12px;
+}
+.tm-owner a {
+  cursor: pointer;
+  text-decoration: underline;
+}
+.tm-owner code {
+  padding: 8px;
+  overflow-wrap: anywhere;
+  white-space: normal;
+}
