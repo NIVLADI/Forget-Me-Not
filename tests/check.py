@@ -425,12 +425,18 @@ with sync_playwright() as pw:
  select()
  assert loc('dialog').get_attribute('data-theme')=='lilac'
  loc('.tm-x').click()
- for w,name in [(320,'lilac'),(390,'iris'),(320,'peony'),(390,'lycoris'),(390,'dandelion'),(430,'forest'),(700,'diary')]:
+ for old,new in [('diary','standard'),('peony','sakura')]:
+  page.evaluate('t=>p.tavernMemories.theme=t',old)
+  select()
+  assert loc('dialog').get_attribute('data-theme')==new
+  loc('.tm-x').click()
+ for w,name in [(320,'lilac'),(390,'iris'),(320,'sakura'),(390,'lycoris'),(390,'dandelion'),(430,'forest'),(700,'sakura')]:
   page.set_viewport_size({'width':w,'height':650})
   loc('.tm-theme').select_option(name)
   select()
   page.wait_for_function("()=>document.querySelector('dialog').dataset.theme===p.tavernMemories.theme")
   assert loc('.tm-heading').evaluate("e=>Math.abs(e.getBoundingClientRect().left+e.offsetWidth/2-innerWidth/2)<2")
+  assert loc(".tm-emblem").evaluate("e=>getComputedStyle(e).color===getComputedStyle(document.querySelector('.tm-heading'),'::after').color")
   assert loc('.tm-header').bounding_box()['height']<=100
   assert loc('.tm-header').evaluate("""e=>{let l=getComputedStyle(e,'::before'),r=getComputedStyle(e,'::after');return l.top==='0px'&&l.top===r.top&&l.width===r.width&&e.scrollWidth<=e.clientWidth}""")
   loc('.tm-scroll').evaluate('e=>e.scrollTop=e.scrollHeight')

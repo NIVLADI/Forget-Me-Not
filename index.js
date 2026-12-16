@@ -58,13 +58,13 @@
     ["standard", "Стандартная"],
     ["lilac", "Сиреневый сад"],
     ["forest", "Зачарованный лес"],
-    ["diary", "Ботанический дневник"],
     ["iris", "Ирисы"],
     ["dandelion", "Жёлтый одуванчик"],
     ["lycoris", "Ликорис"],
-    ["peony", "Пионовое облако"],
+    ["sakura", "Сакура"],
   ]);
   const themeName = () =>
+    prefs().theme === "peony" ? "sakura" :
     prefs().theme === "moon" ? "lilac" :
     themes.has(prefs().theme) ? prefs().theme : "standard";
   function appearance() {
@@ -651,7 +651,7 @@
     root.id = "tm-settings";
     const toggle = el("div", "inline-drawer-toggle inline-drawer-header");
     toggle.append(
-      el("b", "", "🪻 Tavern Memories · 0.12.0 α"),
+      el("b", "", "🪻 Tavern Memories · 0.12.1 α"),
       el("div", "inline-drawer-icon fa-solid fa-circle-chevron-down down"),
     );
     const body = el("div", "inline-drawer-content");

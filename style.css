@@ -396,8 +396,8 @@ dialog.tm-dialog[open] {
   --tm-bg: #30151e;
   --tm-accent: #ff8c84;
 }
-.tm-dialog[data-theme="peony"] {
-  --tm-art: url("themes/peony.svg");
+.tm-dialog[data-theme="sakura"] {
+  --tm-art: url("themes/sakura.svg");
   --tm-bg: #3f2738;
   --tm-accent: #ffc1d9;
 }
@@ -410,11 +410,6 @@ dialog.tm-dialog[open] {
   --tm-art: url("themes/forest.svg");
   --tm-bg: #0e302b;
   --tm-accent: #95edcc;
-}
-.tm-dialog[data-theme="diary"] {
-  --tm-art: url("themes/diary.svg");
-  --tm-bg: #34282a;
-  --tm-accent: #ffc7a6;
 }
 
 dialog.tm-dialog.tm-decor {
@@ -481,8 +476,8 @@ dialog.tm-dialog.tm-decor {
   font:
     21px/1 Georgia,
     serif;
-  color: #ffe7a4;
-  text-shadow: 0 0 9px #ffd98480;
+  color: var(--tm-accent);
+  text-shadow: 0 0 9px color-mix(in srgb, currentColor 45%, transparent);
 }
 .tm-decor .tm-action.tm-primary {
   background: var(--tm-accent);
