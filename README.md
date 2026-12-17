@@ -1,4 +1,4 @@
-# Memories
+# NVLD-Memories 🪻
 
 Сохраняй любимые моменты из SillyTavern в Telegram.
 

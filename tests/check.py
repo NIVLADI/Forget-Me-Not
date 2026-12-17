@@ -473,7 +473,7 @@ with sync_playwright() as pw:
  loc('.tm-editor').fill('Новая цитата')
  loc('dialog textarea:not(.tm-signature)').fill('Моя заметка')
  loc('.tm-preview summary').click()
- press('Настройки Memories')
+ press('Настройки NVLD-Memories 🪻')
  settings='.tm-settings-page'
  assert loc(settings+' .tm-shared').count()==1
  assert loc(settings).evaluate('s=>s.scrollWidth<=s.clientWidth')
@@ -487,14 +487,14 @@ with sync_playwright() as pw:
  assert loc('dialog').get_attribute('data-theme')=='iris'
  assert 'Liana' in loc('.tm-bubble').inner_text()
  topic.select_option('9')
- press('Настройки Memories')
+ press('Настройки NVLD-Memories 🪻')
  press('Изменить')
  loc(settings+' input[placeholder="Мои истории"]').fill('Moon')
  press('Сохранить профиль')
  page.keyboard.press('Escape')
  assert topic.input_value()=='9' and 'Moon' in profile.inner_text()
  assert loc('.tm-editor').inner_text()=='Новая цитата' and loc('dialog textarea:not(.tm-signature)').input_value()=='Моя заметка'
- press('Настройки Memories')
+ press('Настройки NVLD-Memories 🪻')
  loc('.tm-x').click()
  assert topic.input_value()=='9'
  result=send()
@@ -576,7 +576,7 @@ with sync_playwright() as pw:
  for ident in ['book','mini','moon','romance','classic','letter','film','archive',custom]:
   menu.select_option(ident)
   assert 'Тайна' in loc('.tm-bubble').inner_text() and 'А🪻Б' in loc('.tm-bubble').inner_text()
- press('Настройки Memories')
+ press('Настройки NVLD-Memories 🪻')
  assert not loc('dialog .tm-templates').count()
  press('← К цитате')
  assert menu.input_value()==custom
@@ -668,7 +668,7 @@ with sync_playwright() as pw:
  expected=loc('dialog .tm-bubble').text_content()
  assert expected.endswith('#сюжет1 🌿') and 'Один раз' in expected
  assert loc('dialog .tm-count').text_content()==str(len(expected))+' / 4096'
- press('Настройки Memories')
+ press('Настройки NVLD-Memories 🪻')
  press('← К цитате')
  assert topic.input_value()=='9'
  assert send()['text']==expected
