@@ -480,7 +480,7 @@
       start,
     );
   }
-  async function sendTo(chat, topic, payload) {
+  async function sendTo(chat, topic, payload, images = []) {
     const s = session;
     if (
       !s ||
@@ -492,6 +492,20 @@
         : !!topic)
     )
       throw Error();
+    if (images.length) {
+      const form = new FormData();
+      form.append("chat_id", chat);
+      if (isForum(chat)) form.append("message_thread_id", topic);
+      images.forEach((blob, i) => form.append("photo" + i, blob, "image" + i + ".jpg"));
+      if (images.length === 1) form.append("photo", "attach://photo0");
+      else form.append("media", JSON.stringify(images.map((_, i) => ({type: "photo", media: "attach://photo" + i}))));
+      const response = await fetch("https://api.telegram.org/bot" + s.token + "/" + (images.length === 1 ? "sendPhoto" : "sendMediaGroup"), {
+        method: "POST", body: form, credentials: "omit", referrerPolicy: "no-referrer", redirect: "error", signal: AbortSignal.timeout(60000),
+      });
+      const result = await response.json();
+      if (!response.ok || !result.ok) throw Error();
+      return;
+    }
     await telegram(s, "sendMessage", {
       chat_id: chat,
       ...(isForum(chat) ? { message_thread_id: Number(topic) } : {}),
@@ -692,7 +706,7 @@
     root.id = "tm-settings";
     const toggle = el("div", "inline-drawer-toggle inline-drawer-header");
     toggle.append(
-      el("b", "", "🪻 NVLD-Memories 🪻 · 0.17.4 α"),
+      el("b", "", "🪻 NVLD-Memories 🪻 · 0.18.0-test.1 α"),
       el("div", "inline-drawer-icon fa-solid fa-circle-chevron-down down"),
     );
     const body = el("div", "inline-drawer-content");
@@ -963,7 +977,7 @@
             const format = address.startsWith("@") ? "@имя" :
               address.startsWith("-") ? "ID с минусом" : "числовой ID без минуса";
             const content = [
-              "NVLD-Memories 0.17.4-alpha",
+              "NVLD-Memories 0.18.0-test.1-alpha",
               "Этап: " + step,
               "Адрес: " + format,
               "Код Telegram: " + (error?.telegramCode ?? "нет"),
@@ -2233,6 +2247,26 @@
       hash = BigInt.asUintN(64, (hash ^ BigInt(input.charCodeAt(i))) * 1099511628211n);
     return hash.toString(16);
   }
+  // Only actual images inside this message, never chat backgrounds or avatars.
+  function messageImages(root) {
+    const seen = new Set();
+    return [...root.querySelectorAll("img")].flatMap(img => {
+      try {
+        const url = new URL(img.currentSrc || img.getAttribute("src"), location.href);
+        if (!["http:", "https:", "blob:", "data:"].includes(url.protocol) || seen.has(url.href)) return [];
+        if (url.protocol === "data:" && !url.href.startsWith("data:image/")) return [];
+        seen.add(url.href);
+        return [url.href];
+      } catch { return []; }
+    });
+  }
+  async function imageBlob(url) {
+    const response = await fetch(url, { credentials: new URL(url).origin === location.origin ? "same-origin" : "omit", referrerPolicy: "no-referrer", signal: AbortSignal.timeout(20000) });
+    if (!response.ok) throw Error("image");
+    const blob = await response.blob();
+    if (!/^image\/(jpeg|png|webp)$/.test(blob.type) || blob.size > 10 * 1024 * 1024) throw Error("image");
+    return blob;
+  }
   async function openMoment({ a, m, r }, fast = false) {
     if (!a.isConnected) return;
     const context = ctx();
@@ -2302,6 +2336,34 @@
       return picker;
     }
     const profile = storyProfiles(story ? route()?.chat : quoteProfile());
+    const selectedImages = [];
+    let imagesDelivered = false;
+    const pictures = el("details", "tm-pictures");
+    const picturesTitle = el("summary", "", "Картинки · тест");
+    const pictureHint = el("p", "tm-muted", "Выбери до 10 картинок. Номера показывают порядок отправки. Картинки отправятся перед цитатой. Быстрая отправка — только текст.");
+    const pictureGrid = el("div", "tm-picture-grid");
+    const candidates = fast ? [] : messageImages(a);
+    const cards = [];
+    pictures.append(picturesTitle, pictureHint, pictureGrid);
+    for (const url of candidates) {
+      const card = el("label", "tm-picture");
+      const checkbox = el("input"); checkbox.type = "checkbox";
+      const image = el("img"); image.src = url; image.alt = "Картинка из сообщения"; image.loading = "lazy"; image.referrerPolicy = "no-referrer";
+      const number = el("span", "tm-picture-number");
+      card.append(image, checkbox, number);
+      cards.push({checkbox, number, url});
+      checkbox.onchange = () => {
+        const i = selectedImages.indexOf(url);
+        if (checkbox.checked && i < 0) {
+          if (selectedImages.length === 10) { checkbox.checked = false; pictureHint.textContent = "Можно выбрать не больше 10 картинок."; return; }
+          selectedImages.push(url);
+        } else if (!checkbox.checked && i >= 0) selectedImages.splice(i, 1);
+        for (const c of cards) c.number.textContent = selectedImages.includes(c.url) ? String(selectedImages.indexOf(c.url) + 1) : "";
+        picturesTitle.textContent = "Картинки · выбрано " + selectedImages.length;
+      };
+      pictureGrid.append(card);
+    }
+    if (!candidates.length) pictureHint.textContent = fast ? "Быстрая отправка — только текст." : "В этом сообщении не найдено картинок.";
     const excerpt = render(extract(a, r)),
       whole = render(extract(a));
     const area = el("div", "tm-field");
@@ -2582,6 +2644,14 @@
       status.textContent = "Отправляем…";
       const sound = prepareChime();
       try {
+        if (!fast && selectedImages.length && !imagesDelivered) {
+          status.textContent = "Загружаем картинки…";
+          const blobs = [];
+          for (const url of selectedImages) blobs.push(await imageBlob(url));
+          status.textContent = "Отправляем картинки…";
+          await sendTo(chat, dest, null, blobs);
+          imagesDelivered = true;
+        }
         while (delivered < batch.length) {
           if (batch.length > 1)
             status.textContent =
@@ -2632,8 +2702,12 @@
         notice.setAttribute("role", "status");
         document.body.append(notice);
         setTimeout(() => notice.remove(), 2600);
-      } catch {
-        status.textContent = delivered
+      } catch (error) {
+        status.textContent = error.message === "image"
+          ? "Не удалось загрузить картинки. Поддерживаются JPG, PNG и WebP до 10 МБ. Внешний сайт может запрещать загрузку. Ничего не отправлено."
+          : imagesDelivered && !delivered
+          ? "Картинки отправлены, текст не подтверждён. Проверь Telegram перед повтором. Картинки не будут отправлены повторно."
+          : delivered
           ? "Подтверждено " +
             delivered +
             " из " +
@@ -2709,7 +2783,7 @@
             : pieces.length > 1
               ? "Разделить и отправить"
               : "Отправить в TG";
-      const locked = busy || delivered > 0;
+      const locked = busy || delivered > 0 || imagesDelivered;
       for (const control of scroll.querySelectorAll("input,textarea"))
         control.disabled = locked;
       if (editor.contentEditable !== String(!locked))
@@ -2742,7 +2816,7 @@
           status.dataset.hint = String(!!hint);
         }
       }
-      reset.disabled = gear.disabled = busy || delivered > 0;
+      reset.disabled = gear.disabled = busy || delivered > 0 || imagesDelivered;
       close.disabled = x.disabled = busy;
       template.disabled = locked;
       profile.disabled = locked || sent || !session;
@@ -2820,6 +2894,7 @@
       }),
       field("Шаблон сообщения", template),
       options(opts, refresh),
+      pictures,
       warning,
       field("Профиль Telegram", profile),
       destinationType,
