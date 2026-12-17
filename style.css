@@ -997,3 +997,14 @@ dialog.tm-dialog.tm-fast .tm-status {
 .tm-attachment-preview figure { margin:0; }
 .tm-attachment-preview img { width:100%; max-height:240px; object-fit:contain; border-radius:10px; }
 .tm-attachment-preview figcaption { font-size:12px; text-align:center; }
+
+.tm-dialog .tm-header .tm-brand-stack { display:flex; flex-direction:column; align-items:center; text-align:center; gap:2px; min-width:0; }
+.tm-dialog .tm-brand-stack .tm-heading { font-style:italic; font-size:clamp(23px,6vw,42px); font-weight:400; line-height:1.04; }
+.tm-dialog .tm-by-nvld { color:var(--tm-accent,#c9adff); letter-spacing:.25em; font-size:clamp(11px,2.4vw,16px); text-decoration:none; z-index:2; }
+.tm-dialog .tm-by-nvld:hover, .tm-dialog .tm-by-nvld:focus-visible { text-decoration:underline; }
+.tm-dialog .tm-tagline { color:var(--tm-accent,#c9adff); font:clamp(12px,2.8vw,18px)/1.2 Georgia,serif; }
+.tm-dialog.tm-decor .tm-header { padding-top:34px; min-height:clamp(120px,32vw,164px); }
+.tm-dialog.tm-decor .tm-header .tm-heading::after { display:none; }
+.tm-dialog .tm-brand-stack::after { content:"─  ✦  ─"; color:var(--tm-accent,#c9adff); font:14px/1.3 Georgia,serif; }
+.tm-dialog .tm-header .tm-brand-stack { position:relative; z-index:1; }
+.tm-dialog .tm-header .tm-controls { z-index:3; }

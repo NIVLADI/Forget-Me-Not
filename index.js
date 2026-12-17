@@ -496,8 +496,10 @@
       const form = new FormData();
       form.append("chat_id", chat);
       if (isForum(chat)) form.append("message_thread_id", topic);
-      images.forEach((blob, i) => form.append("photo" + i, blob, "image" + i + ".jpg"));
-      const caption = payload ? {caption: payload.text, caption_entities: payload.entities || []} : {};
+      images.forEach((blob, i) => form.append("photo" + i, blob, "image" + i + (blob.type === "image/png" ? ".png" : blob.type === "image/webp" ? ".webp" : ".jpg")));
+      // Telegram captions render blockquotes inconsistently; preserve the text
+      // and use the same formatting for the rest of the caption.
+      const caption = payload ? {caption: payload.text, caption_entities: (payload.entities || []).filter(e => e.type !== "blockquote" && e.type !== "expandable_blockquote")} : {};
       if (images.length === 1) {
         form.append("photo", "attach://photo0");
         if (payload) {
@@ -712,7 +714,7 @@
     root.id = "tm-settings";
     const toggle = el("div", "inline-drawer-toggle inline-drawer-header");
     toggle.append(
-      el("b", "", "🪻 NVLD-Memories 🪻 · 0.18.0 α"),
+      el("b", "", "🪻 NVLD-Memories 🪻 · 0.19.0 α"),
       el("div", "inline-drawer-icon fa-solid fa-circle-chevron-down down"),
     );
     const body = el("div", "inline-drawer-content");
@@ -983,7 +985,7 @@
             const format = address.startsWith("@") ? "@имя" :
               address.startsWith("-") ? "ID с минусом" : "числовой ID без минуса";
             const content = [
-              "NVLD-Memories 0.18.0-alpha",
+              "NVLD-Memories 0.19.0-alpha",
               "Этап: " + step,
               "Адрес: " + format,
               "Код Telegram: " + (error?.telegramCode ?? "нет"),
@@ -2351,14 +2353,22 @@
     const onlyImages = () => !fast && imageMode.value === "only";
     const withCaption = () => !fast && selectedImages.length > 0 && imageMode.value === "together";
     const captionWarning = el("p", "tm-muted");
-    let imagesDelivered = false;
+    let imagesDelivered = false, imageOffset = 0;
     const pictures = el("details", "tm-pictures");
     const picturesTitle = el("summary", "", "Картинки");
     const pictureHint = el("p", "tm-muted", "Выбери до 10 картинок. Номера показывают порядок отправки. Выбери способ отправки ниже. Быстрая отправка — только текст.");
     const pictureGrid = el("div", "tm-picture-grid");
     const candidates = fast ? [] : messageImages(a);
     const cards = [];
-    pictures.append(picturesTitle, pictureHint, field("Способ отправки", imageMode), captionWarning, pictureGrid);
+    const selectAll = action("Выбрать все картинки", () => {
+      selectedImages.splice(0, selectedImages.length, ...candidates);
+      cards.forEach((c, i) => { c.checkbox.checked = true; c.number.textContent = String(i + 1); });
+      picturesTitle.textContent = "Картинки · выбрано " + selectedImages.length;
+      refresh();
+    });
+    imageMode.onchange = () => { selectAll.hidden = !onlyImages(); refresh(); };
+    selectAll.hidden = true;
+    pictures.append(picturesTitle, pictureHint, field("Способ отправки", imageMode), selectAll, captionWarning, pictureGrid);
     for (const url of candidates) {
       const card = el("label", "tm-picture");
       const checkbox = el("input"); checkbox.type = "checkbox";
@@ -2369,7 +2379,7 @@
       checkbox.onchange = () => {
         const i = selectedImages.indexOf(url);
         if (checkbox.checked && i < 0) {
-          if (selectedImages.length === 10) { checkbox.checked = false; pictureHint.textContent = "Можно выбрать не больше 10 картинок."; return; }
+          if (selectedImages.length === 10 && !onlyImages()) { checkbox.checked = false; pictureHint.textContent = "Можно выбрать не больше 10 картинок."; return; }
           selectedImages.push(url);
         } else if (!checkbox.checked && i >= 0) selectedImages.splice(i, 1);
         for (const c of cards) c.number.textContent = selectedImages.includes(c.url) ? String(selectedImages.indexOf(c.url) + 1) : "";
@@ -2449,26 +2459,26 @@
       }
       x.setAttribute("aria-label", "Закрыть");
       controls.append(x);
-      if (theme !== "standard") {
+      {
         const emblem = el("span", "tm-emblem");
         const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
         svg.setAttribute("viewBox", "0 0 24 24");
         const icon = document.createElementNS(svg.namespaceURI, "path");
-        icon.setAttribute("d", motifs[theme]);
+        icon.setAttribute("d", "M12 9C8 3 2 2 2 7c0 3 3 5 7 5-4 0-7 2-7 5 0 5 6 6 10 1 4 5 10 4 10-1 0-3-3-5-7-5 4 0 7-2 7-5 0-5-6-6-10-1Z");
         icon.setAttribute("fill-rule", "evenodd");
         svg.append(icon);
         emblem.append(svg);
         emblem.setAttribute("aria-hidden", "true");
         header.append(emblem);
       }
-      header.append(
-        el(
-          "b",
-          "tm-heading",
-          "🪻 NVLD-Memories 🪻",
-        ),
-        controls,
-      );
+      const brand = el("div", "tm-brand-stack");
+      const credit = el("a", "tm-by-nvld", "by NVLD");
+      credit.href = "https://t.me/nivladish";
+      credit.target = "_blank";
+      credit.rel = "noopener noreferrer";
+      brand.append(el("b", "tm-heading", "Forget Me Not"), credit,
+        el("span", "tm-tagline", "Some moments deserve forever"));
+      header.append(brand, controls);
     }
     paintHeader();
     x.onclick = () => (inSettings ? returnToQuote() : dialog.close());
@@ -2675,9 +2685,12 @@
           status.textContent = "Загружаем картинки…";
           const blobs = [];
           for (const url of selectedImages) blobs.push(await imageBlob(url));
-          status.textContent = "Отправляем картинки…";
-          await sendTo(chat, dest, withCaption() ? batch[0] : null, blobs);
-          imagesDelivered = true;
+          for (let offset = imageOffset; offset < blobs.length; offset += 10) {
+            status.textContent = "Отправляем картинки " + (offset + 1) + "–" + Math.min(offset + 10, blobs.length) + "…";
+            await sendTo(chat, dest, offset === 0 && withCaption() ? batch[0] : null, blobs.slice(offset, offset + 10));
+            imagesDelivered = true;
+            imageOffset = offset + 10;
+          }
         }
         while (!onlyImages() && !withCaption() && delivered < batch.length) {
           if (batch.length > 1)
@@ -2818,6 +2831,8 @@
               : "Отправить в TG";
       if (onlyImages() && !busy && !sent) send.textContent = "Отправить картинки в TG";
       const locked = busy || delivered > 0 || imagesDelivered;
+      selectAll.disabled = locked;
+      cards.forEach(c => c.checkbox.disabled = locked);
       for (const control of scroll.querySelectorAll("input,textarea"))
         control.disabled = locked;
       if (editor.contentEditable !== String(!locked))
