@@ -712,7 +712,7 @@
     root.id = "tm-settings";
     const toggle = el("div", "inline-drawer-toggle inline-drawer-header");
     toggle.append(
-      el("b", "", "🪻 NVLD-Memories 🪻 · 0.18.0-test.2 α"),
+      el("b", "", "🪻 NVLD-Memories 🪻 · 0.18.0 α"),
       el("div", "inline-drawer-icon fa-solid fa-circle-chevron-down down"),
     );
     const body = el("div", "inline-drawer-content");
@@ -983,7 +983,7 @@
             const format = address.startsWith("@") ? "@имя" :
               address.startsWith("-") ? "ID с минусом" : "числовой ID без минуса";
             const content = [
-              "NVLD-Memories 0.18.0-test.2-alpha",
+              "NVLD-Memories 0.18.0-alpha",
               "Этап: " + step,
               "Адрес: " + format,
               "Код Telegram: " + (error?.telegramCode ?? "нет"),
@@ -2353,7 +2353,7 @@
     const captionWarning = el("p", "tm-muted");
     let imagesDelivered = false;
     const pictures = el("details", "tm-pictures");
-    const picturesTitle = el("summary", "", "Картинки · тест");
+    const picturesTitle = el("summary", "", "Картинки");
     const pictureHint = el("p", "tm-muted", "Выбери до 10 картинок. Номера показывают порядок отправки. Выбери способ отправки ниже. Быстрая отправка — только текст.");
     const pictureGrid = el("div", "tm-picture-grid");
     const candidates = fast ? [] : messageImages(a);
