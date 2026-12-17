@@ -692,7 +692,7 @@
     root.id = "tm-settings";
     const toggle = el("div", "inline-drawer-toggle inline-drawer-header");
     toggle.append(
-      el("b", "", "🪻 NVLD-Memories 🪻 · 0.17.3 α"),
+      el("b", "", "🪻 NVLD-Memories 🪻 · 0.17.4 α"),
       el("div", "inline-drawer-icon fa-solid fa-circle-chevron-down down"),
     );
     const body = el("div", "inline-drawer-content");
@@ -963,29 +963,42 @@
             const format = address.startsWith("@") ? "@имя" :
               address.startsWith("-") ? "ID с минусом" : "числовой ID без минуса";
             const content = [
-              "NVLD-Memories 0.17.3-alpha",
+              "NVLD-Memories 0.17.4-alpha",
               "Этап: " + step,
               "Адрес: " + format,
               "Код Telegram: " + (error?.telegramCode ?? "нет"),
               "Причина: " + (reason || error?.telegramReason ||
                 (error?.telegramCode ? "Telegram отклонил запрос" : "Нет ответа Telegram или ответ не читается")),
             ].join("\n");
-            const copy = action("Скопировать диагностику", async () => {
+            const reportField = el("textarea", "text_pole");
+            reportField.readOnly = true;
+            reportField.rows = 6;
+            reportField.value = content;
+            reportField.setAttribute("aria-label", "Диагностика Telegram");
+            const feedback = el("div", "tm-status");
+            feedback.setAttribute("role", "status");
+            const copy = action("Скопировать", async () => {
+              feedback.textContent = "";
               try {
                 await navigator.clipboard.writeText(content);
-                copy.textContent = "Диагностика скопирована";
+                feedback.textContent = "Диагностика скопирована";
+                return;
               } catch {
-                const reportField = el("textarea", "text_pole");
-                reportField.readOnly = true;
-                reportField.rows = 6;
-                reportField.value = content;
-                reportField.setAttribute("aria-label", "Диагностика Telegram");
-                diagnostics.replaceChildren(reportField);
-                reportField.focus();
+                reportField.focus({ preventScroll: true });
                 reportField.select();
+                reportField.setSelectionRange(0, content.length);
+                try {
+                  if (document.execCommand("copy")) {
+                    feedback.textContent = "Диагностика скопирована";
+                    return;
+                  }
+                } catch {
+                  // Leave the selected text available for manual copying.
+                }
+                feedback.textContent = "Браузер заблокировал копирование. Текст выделен, выбери «Копировать» в меню выделения.";
               }
             });
-            diagnostics.replaceChildren(copy);
+            diagnostics.replaceChildren(reportField, copy, feedback);
           }
           const byName = /^@[A-Za-z0-9_]{1,32}$/.test(address);
           if (!byName && !/^-?[1-9]\d*$/.test(address)) {
