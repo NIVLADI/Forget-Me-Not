@@ -1008,3 +1008,23 @@ dialog.tm-dialog.tm-fast .tm-status {
 .tm-dialog .tm-brand-stack::after { content:"─  ✦  ─"; color:var(--tm-accent,#c9adff); font:14px/1.3 Georgia,serif; }
 .tm-dialog .tm-header .tm-brand-stack { position:relative; z-index:1; }
 .tm-dialog .tm-header .tm-controls { z-index:3; }
+
+/* Keep the quote header compact and settings header independent. */
+.tm-dialog.tm-decor .tm-header:not(.tm-config-header) { padding:27px 0 3px; min-height:0; }
+.tm-dialog .tm-brand-stack { gap:0; }
+.tm-dialog .tm-brand-stack .tm-heading { font-size:clamp(22px,5.2vw,32px); }
+.tm-dialog .tm-brand-stack::after { margin-top:1px; }
+.tm-dialog .tm-brand-credit { display:block; text-align:center; margin:4px auto 10px; color:var(--tm-accent,#c9adff); opacity:.72; text-decoration:none; font-size:11px; }
+.tm-dialog .tm-brand-credit:hover, .tm-dialog .tm-brand-credit:focus-visible { text-decoration:underline; opacity:1; }
+.tm-dialog.tm-decor .tm-header.tm-config-header { display:flex; padding:6px 10px; min-height:0; justify-content:space-between; align-items:center; }
+.tm-dialog .tm-header.tm-config-header .tm-controls { position:static; }
+.tm-dialog.tm-decor .tm-header:not(.tm-config-header) :is(.tm-x,.tm-gear,.tm-reset) {
+  background:rgba(255,255,255,.22) !important;
+  border:1px solid rgba(255,255,255,.45) !important;
+  color:#fff !important;
+  backdrop-filter:blur(4px);
+}
+.tm-dialog.tm-decor .tm-header:not(.tm-config-header) :is(.tm-x,.tm-gear,.tm-reset):hover,
+.tm-dialog.tm-decor .tm-header:not(.tm-config-header) :is(.tm-x,.tm-gear,.tm-reset):focus-visible {
+  background:rgba(255,255,255,.35) !important;
+}

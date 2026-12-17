@@ -714,7 +714,7 @@
     root.id = "tm-settings";
     const toggle = el("div", "inline-drawer-toggle inline-drawer-header");
     toggle.append(
-      el("b", "", "🪻 NVLD-Memories 🪻 · 0.19.0 α"),
+      el("b", "", "🪻 NVLD-Memories 🪻 · 0.19.1 α"),
       el("div", "inline-drawer-icon fa-solid fa-circle-chevron-down down"),
     );
     const body = el("div", "inline-drawer-content");
@@ -985,7 +985,7 @@
             const format = address.startsWith("@") ? "@имя" :
               address.startsWith("-") ? "ID с минусом" : "числовой ID без минуса";
             const content = [
-              "NVLD-Memories 0.19.0-alpha",
+              "NVLD-Memories 0.19.1-alpha",
               "Этап: " + step,
               "Адрес: " + format,
               "Код Telegram: " + (error?.telegramCode ?? "нет"),
@@ -2464,7 +2464,7 @@
         const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
         svg.setAttribute("viewBox", "0 0 24 24");
         const icon = document.createElementNS(svg.namespaceURI, "path");
-        icon.setAttribute("d", "M12 9C8 3 2 2 2 7c0 3 3 5 7 5-4 0-7 2-7 5 0 5 6 6 10 1 4 5 10 4 10-1 0-3-3-5-7-5 4 0 7-2 7-5 0-5-6-6-10-1Z");
+        icon.setAttribute("d", "M7 2A8 8 0 1 0 7 22A7 7 0 1 1 7 2Z M17 2A8 8 0 1 1 17 22A7 7 0 1 0 17 2Z");
         icon.setAttribute("fill-rule", "evenodd");
         svg.append(icon);
         emblem.append(svg);
@@ -2472,12 +2472,7 @@
         header.append(emblem);
       }
       const brand = el("div", "tm-brand-stack");
-      const credit = el("a", "tm-by-nvld", "by NVLD");
-      credit.href = "https://t.me/nivladish";
-      credit.target = "_blank";
-      credit.rel = "noopener noreferrer";
-      brand.append(el("b", "tm-heading", "Forget Me Not"), credit,
-        el("span", "tm-tagline", "Some moments deserve forever"));
+      brand.append(el("b", "tm-heading", "Forget Me Not"));
       header.append(brand, controls);
     }
     paintHeader();
@@ -2762,6 +2757,10 @@
     send.classList.add("tm-primary", "tm-send");
     const footer = el("footer", "tm-footer");
     footer.append(close, send);
+    const brandCredit = el("a", "tm-brand-credit", "by NVLD · Some moments deserve forever");
+    brandCredit.href = "https://t.me/nivladish";
+    brandCredit.target = "_blank";
+    brandCredit.rel = "noopener noreferrer";
     const charField = field("Персонаж", author),
       personaField = field("Персона", persona);
     const names = el("div", "tm-names");
@@ -2954,6 +2953,7 @@
       preview,
       status,
       footer,
+      brandCredit,
     );
     hideFlower();
 
