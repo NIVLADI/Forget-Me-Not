@@ -215,7 +215,15 @@
         : {}),
     });
     const data = await r.json();
-    if (!r.ok || data.ok === false) throw Error();
+    if (!r.ok || data.ok === false) {
+      const error = Error();
+      error.telegramCode = Number.isInteger(data.error_code) ? data.error_code : r.status;
+      // Only export known descriptions. Server text may contain identifiers.
+      const description = String(data.description || "").replace(/^(Bad Request|Forbidden|Unauthorized|Too Many Requests):\s*/i, "");
+      if (/^(chat not found|bot was kicked from the (group|supergroup|channel) chat|bot is not a member of the (group|supergroup|channel) chat|user not found|not enough rights|unauthorized|forbidden|too many requests)$/i.test(description))
+        error.telegramReason = description;
+      throw error;
+    }
     return data;
   }
   async function telegram(s, method, data = {}) {
@@ -620,7 +628,7 @@
             !window.confirm(
               "Убрать «" +
                 t.name +
-                "» из NVLD-Memories 🪻? В Telegram всё останется. Корзина очистится при перезагрузке страницы.",
+                "» из 🪻 NVLD-Memories 🪻? В Telegram всё останется. Корзина очистится при перезагрузке страницы.",
             )
           )
             return;
@@ -684,7 +692,7 @@
     root.id = "tm-settings";
     const toggle = el("div", "inline-drawer-toggle inline-drawer-header");
     toggle.append(
-      el("b", "", "NVLD-Memories 🪻 · 0.17.1 α"),
+      el("b", "", "🪻 NVLD-Memories 🪻 · 0.17.2 α"),
       el("div", "inline-drawer-icon fa-solid fa-circle-chevron-down down"),
     );
     const body = el("div", "inline-drawer-content");
@@ -935,10 +943,40 @@
           }),
         );
       }
+      const diagnostics = el("div", "tm-diagnostics");
       const connect = action(
         "Подключить / проверить",
         run(async () => {
+          diagnostics.replaceChildren();
           const address = chat.value.trim();
+          function report(step, error, reason) {
+            const format = address.startsWith("@") ? "@имя" :
+              address.startsWith("-") ? "ID с минусом" : "числовой ID без минуса";
+            const content = [
+              "NVLD-Memories 0.17.2-alpha",
+              "Этап: " + step,
+              "Адрес: " + format,
+              "Код Telegram: " + (error?.telegramCode ?? "нет"),
+              "Причина: " + (reason || error?.telegramReason ||
+                (error?.telegramCode ? "Telegram отклонил запрос" : "Нет ответа Telegram или ответ не читается")),
+            ].join("\n");
+            const copy = action("Скопировать диагностику", async () => {
+              try {
+                await navigator.clipboard.writeText(content);
+                copy.textContent = "Диагностика скопирована";
+              } catch {
+                const reportField = el("textarea", "text_pole");
+                reportField.readOnly = true;
+                reportField.rows = 6;
+                reportField.value = content;
+                reportField.setAttribute("aria-label", "Диагностика Telegram");
+                diagnostics.replaceChildren(reportField);
+                reportField.focus();
+                reportField.select();
+              }
+            });
+            diagnostics.replaceChildren(copy);
+          }
           const byName = /^@[A-Za-z0-9_]{1,32}$/.test(address);
           if (!byName && !/^-?[1-9]\d*$/.test(address)) {
             status.textContent =
@@ -951,11 +989,18 @@
             status.textContent = "Проверьте формат токена.";
             return;
           }
-          s.bot = await telegram(s, "getMe");
+          try {
+            s.bot = await telegram(s, "getMe");
+          } catch (error) {
+            status.textContent = "Не удалось проверить бота. Проверьте токен и сеть.";
+            report("getMe · проверка бота", error);
+            return;
+          }
           let group;
           try {
             group = await telegram(s, "getChat", { chat_id: address });
-          } catch {
+          } catch (error) {
+            report("getChat · открытие чата", error);
             status.textContent =
               address.startsWith("-") || byName
                 ? "Не удалось открыть чат. Проверьте ID и доступ бота. В канале дайте боту право публиковать сообщения."
@@ -979,16 +1024,24 @@
             return;
           }
           if (kind === "channel") {
-            const member = await telegram(s, "getChatMember", {
-              chat_id: id,
-              user_id: s.bot.id,
-            });
+            let member;
+            try {
+              member = await telegram(s, "getChatMember", {
+                chat_id: id,
+                user_id: s.bot.id,
+              });
+            } catch (error) {
+              status.textContent = "Не удалось проверить права бота в канале.";
+              report("getChatMember · проверка прав", error);
+              return;
+            }
             if (
               member.status !== "creator" &&
               !(member.status === "administrator" && member.can_post_messages)
             ) {
               status.textContent =
                 "Дайте боту права администратора канала с разрешением на публикацию сообщений.";
+              report("getChatMember · проверка прав", null, "У бота нет права публиковать сообщения");
               return;
             }
           }
@@ -1018,7 +1071,7 @@
         }),
       );
       connect.classList.add("tm-connect-button");
-      panel.append(connect, status);
+      panel.append(connect, status, diagnostics);
       if (session)
         ownerControls(
           account,
@@ -1119,7 +1172,7 @@
               return;
             }
             await sendTo(selected, list.value, {
-              text: "NVLD-Memories 🪻 · проверка связи",
+              text: "🪻 NVLD-Memories 🪻 · проверка связи",
               entities: [],
             });
             status.textContent = "Тест отправлен";
@@ -2241,7 +2294,7 @@
     const header = el("header", "tm-header");
     const gear = action("", openSettings);
     gear.classList.add("tm-gear");
-    gear.title = "Настройки NVLD-Memories 🪻";
+    gear.title = "Настройки 🪻 NVLD-Memories 🪻";
     gear.setAttribute("aria-label", gear.title);
     const icon = document.createElementNS("http://www.w3.org/2000/svg", "svg");
     icon.setAttribute("viewBox", "0 0 24 24");
@@ -2312,7 +2365,7 @@
         el(
           "b",
           "tm-heading",
-          "NVLD-Memories 🪻",
+          "🪻 NVLD-Memories 🪻",
         ),
         controls,
       );
@@ -2779,11 +2832,11 @@
         if (!topic.value) topic.value = "";
       }
       status.textContent = !session
-        ? "Подключите бота в настройках NVLD-Memories 🪻."
+        ? "Подключите бота в настройках 🪻 NVLD-Memories 🪻."
         : !id
           ? "Выбери профиль Telegram для этого чата."
           : !owner()
-            ? "В настройках NVLD-Memories 🪻 нажми «Привязать Telegram»."
+            ? "В настройках 🪻 NVLD-Memories 🪻 нажми «Привязать Telegram»."
             : !allowed(id)
               ? "Личные сообщения разрешены только владельцу."
               : pending(id)

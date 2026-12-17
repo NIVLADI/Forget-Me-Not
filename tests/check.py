@@ -23,6 +23,8 @@ with sync_playwright() as pw:
   method=req.url.split('/')[-1]
   address=str(req.post_data_json.get("chat_id",0))
   cid=-10004 if address=='@public' else int(address)
+  if method=="getChat" and cid==-12345:
+   return route.fulfill(json={"ok":False,"error_code":400,"description":"Bad Request: chat not found"},headers={"Access-Control-Allow-Origin":"*"})
   kind={-23:'group',-10004:'channel',-10005:'channel',-10006:'channel',245:'private'}.get(cid,'supergroup')
   answer={"getMe":{"id":12,"username":"ExampleBot"},"getChat":{"is_forum":cid in [-10001,-10002],"id":cid,"type":kind},
    "getChatMember":{"status":"administrator","can_post_messages":cid!=-10006},
@@ -60,6 +62,14 @@ with sync_playwright() as pw:
   press('Отправить в TG')
   loc('dialog[open]').wait_for(state='hidden',timeout=7000)
   return sent.pop()
+ boot({'chat':'-12345','profiles':{'-12345':'Недоступный чат'}})
+ page.evaluate("Object.defineProperty(navigator, 'clipboard', {value: undefined, configurable: true})")
+ loc('input[type=password]').fill('123:FAKE_TEST')
+ press('Подключить / проверить')
+ press('Скопировать диагностику')
+ report=loc('.tm-diagnostics textarea').input_value()
+ assert all(x in report for x in ('getChat','400','chat not found','ID с минусом'))
+ assert all(x not in report for x in ('FAKE_TEST','-12345','https://'))
  boot({'chat':'-10001','groups':{'12@-10001':[{'id':'5','name':'Old'}]},'last':{'key':'12@-10001','id':'5'},'remember':True,'persona':True,'date':True})
  before=len(requests)
  press('Изменить')
@@ -266,7 +276,7 @@ with sync_playwright() as pw:
  fail.append(True)
  loc('input[type=password]').fill('123:FAKE_TEST')
  press('Подключить / проверить')
- page.get_by_text('Запрос не выполнен',exact=False).wait_for()
+ page.get_by_text('Не удалось проверить бота',exact=False).wait_for()
  assert 'botToken' not in page.evaluate('p.tavernMemories')
  fail.clear()
  connect()
@@ -473,7 +483,7 @@ with sync_playwright() as pw:
  loc('.tm-editor').fill('Новая цитата')
  loc('dialog textarea:not(.tm-signature)').fill('Моя заметка')
  loc('.tm-preview summary').click()
- press('Настройки NVLD-Memories 🪻')
+ press('Настройки 🪻 NVLD-Memories 🪻')
  settings='.tm-settings-page'
  assert loc(settings+' .tm-shared').count()==1
  assert loc(settings).evaluate('s=>s.scrollWidth<=s.clientWidth')
@@ -487,14 +497,14 @@ with sync_playwright() as pw:
  assert loc('dialog').get_attribute('data-theme')=='iris'
  assert 'Liana' in loc('.tm-bubble').inner_text()
  topic.select_option('9')
- press('Настройки NVLD-Memories 🪻')
+ press('Настройки 🪻 NVLD-Memories 🪻')
  press('Изменить')
  loc(settings+' input[placeholder="Мои истории"]').fill('Moon')
  press('Сохранить профиль')
  page.keyboard.press('Escape')
  assert topic.input_value()=='9' and 'Moon' in profile.inner_text()
  assert loc('.tm-editor').inner_text()=='Новая цитата' and loc('dialog textarea:not(.tm-signature)').input_value()=='Моя заметка'
- press('Настройки NVLD-Memories 🪻')
+ press('Настройки 🪻 NVLD-Memories 🪻')
  loc('.tm-x').click()
  assert topic.input_value()=='9'
  result=send()
@@ -576,7 +586,7 @@ with sync_playwright() as pw:
  for ident in ['book','mini','moon','romance','classic','letter','film','archive',custom]:
   menu.select_option(ident)
   assert 'Тайна' in loc('.tm-bubble').inner_text() and 'А🪻Б' in loc('.tm-bubble').inner_text()
- press('Настройки NVLD-Memories 🪻')
+ press('Настройки 🪻 NVLD-Memories 🪻')
  assert not loc('dialog .tm-templates').count()
  press('← К цитате')
  assert menu.input_value()==custom
@@ -668,7 +678,7 @@ with sync_playwright() as pw:
  expected=loc('dialog .tm-bubble').text_content()
  assert expected.endswith('#сюжет1 🌿') and 'Один раз' in expected
  assert loc('dialog .tm-count').text_content()==str(len(expected))+' / 4096'
- press('Настройки NVLD-Memories 🪻')
+ press('Настройки 🪻 NVLD-Memories 🪻')
  press('← К цитате')
  assert topic.input_value()=='9'
  assert send()['text']==expected
