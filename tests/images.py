@@ -1,6 +1,6 @@
 """Offline UI regression test. Run with Python, Playwright and Chromium."""
 from playwright.sync_api import sync_playwright
-import shutil,time
+import shutil,time,base64
 reject=[]
 updates=[]
 html="""<meta charset=utf-8><div id=extensions_settings2></div>
@@ -18,7 +18,7 @@ with sync_playwright() as pw:
    return route.fulfill(path='themes/'+req.url.split('/')[-1],content_type='image/svg+xml')
   if req.url in ("http://localhost:8000/", "http://vps.test/"):
    return route.fulfill(content_type="text/html",body=html)
-  if req.url.startswith('http://vps.test/image'): return route.fulfill(body=b'fake-image',content_type='image/png')
+  if req.url.startswith('http://vps.test/image'): return route.fulfill(body=base64.b64decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jRZkAAAAASUVORK5CYII='),content_type='image/png')
   assert req.url.startswith('https://api.telegram.org/bot123:FAKE_TEST/')
   requests.append(req.url)
   method=req.url.split('/')[-1]
@@ -78,17 +78,46 @@ with sync_playwright() as pw:
  assert checks.count()==3
  checks.nth(2).check();checks.nth(0).check();checks.nth(2).uncheck();checks.nth(2).check()
  assert loc('.tm-picture-number').all_text_contents()==['1','','2']
- send()
- assert sent[-1]['method']=='sendMediaGroup'
- assert 'attach://photo0' in sent[-1]['body'] and 'attach://photo1' in sent[-1]['body']
+
+ loc('.tm-preview summary').click()
+ page.wait_for_timeout(200)
+ assert loc('.tm-attachment-preview img').count()==2
+ assert loc('.tm-attachment-preview img').nth(0).get_attribute('src').endswith('image1.png')
+ assert loc('.tm-format .tm-muted').count()>0
+ press('Отправить в TG')
+ loc('dialog[open]').wait_for(state='hidden')
+ assert len(sent)==1 and sent[0]['method']=='sendMediaGroup'
+ assert 'caption' in sent[0]['body'] and 'caption_entities' in sent[0]['body']
  sent.clear()
  select()
- loc('.tm-pictures summary').click();checks.nth(1).check();send()
- assert sent[-1]['method']=='sendPhoto'
+ loc('.tm-pictures summary').click();checks.nth(1).check()
+ loc('.tm-image-mode').select_option('only')
+ assert not loc('.tm-names').is_visible()
+ loc('.tm-preview summary').click()
+ page.wait_for_timeout(200)
+ assert loc('.tm-attachment-preview img').count()==1 and loc('.tm-bubble').count()==0
+ press('Отправить картинки в TG')
+ loc('dialog[open]').wait_for(state='hidden')
+ assert len(sent)==1 and sent[0]['method']=='sendPhoto' and 'caption' not in sent[0]['body']
+ sent.clear()
+ select()
+ loc('.tm-pictures summary').click()
+ loc('.tm-image-mode').select_option('only')
+ assert loc('.tm-send').get_attribute('aria-disabled')=='true'
+ loc('.tm-image-mode').select_option('together')
+ assert loc('.tm-names').is_visible()
+ checks.nth(0).check()
+ loc('dialog [contenteditable=true]').fill('Длинная цитата '*120)
+ assert loc('.tm-send').get_attribute('aria-disabled')=='true'
+ page.get_by_text('Подпись Telegram вмещает',exact=False).wait_for()
+ loc('.tm-image-mode').select_option('separate')
+ assert loc('.tm-send').get_attribute('aria-disabled')=='false'
+ send()
+ assert len(sent)==1 and sent[0]['method']=='sendPhoto' and 'caption' not in sent[0]['body']
  sent.clear()
  select(True)
  page.wait_for_timeout(4500)
  assert sent and all('method' not in x for x in sent)
  assert not errors,errors
- print('PASS: image order, album, single photo, fast text only on HTTP')
+ print('PASS: caption album, pictures only, preview, text restore, caption limit, separate, fast text only')
  b.close()

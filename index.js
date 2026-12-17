@@ -497,8 +497,14 @@
       form.append("chat_id", chat);
       if (isForum(chat)) form.append("message_thread_id", topic);
       images.forEach((blob, i) => form.append("photo" + i, blob, "image" + i + ".jpg"));
-      if (images.length === 1) form.append("photo", "attach://photo0");
-      else form.append("media", JSON.stringify(images.map((_, i) => ({type: "photo", media: "attach://photo" + i}))));
+      const caption = payload ? {caption: payload.text, caption_entities: payload.entities || []} : {};
+      if (images.length === 1) {
+        form.append("photo", "attach://photo0");
+        if (payload) {
+          form.append("caption", caption.caption);
+          form.append("caption_entities", JSON.stringify(caption.caption_entities));
+        }
+      } else form.append("media", JSON.stringify(images.map((_, i) => ({type: "photo", media: "attach://photo" + i, ...(i === 0 ? caption : {})}))));
       const response = await fetch("https://api.telegram.org/bot" + s.token + "/" + (images.length === 1 ? "sendPhoto" : "sendMediaGroup"), {
         method: "POST", body: form, credentials: "omit", referrerPolicy: "no-referrer", redirect: "error", signal: AbortSignal.timeout(60000),
       });
@@ -706,7 +712,7 @@
     root.id = "tm-settings";
     const toggle = el("div", "inline-drawer-toggle inline-drawer-header");
     toggle.append(
-      el("b", "", "🪻 NVLD-Memories 🪻 · 0.18.0-test.1 α"),
+      el("b", "", "🪻 NVLD-Memories 🪻 · 0.18.0-test.2 α"),
       el("div", "inline-drawer-icon fa-solid fa-circle-chevron-down down"),
     );
     const body = el("div", "inline-drawer-content");
@@ -977,7 +983,7 @@
             const format = address.startsWith("@") ? "@имя" :
               address.startsWith("-") ? "ID с минусом" : "числовой ID без минуса";
             const content = [
-              "NVLD-Memories 0.18.0-test.1-alpha",
+              "NVLD-Memories 0.18.0-test.2-alpha",
               "Этап: " + step,
               "Адрес: " + format,
               "Код Telegram: " + (error?.telegramCode ?? "нет"),
@@ -2337,14 +2343,22 @@
     }
     const profile = storyProfiles(story ? route()?.chat : quoteProfile());
     const selectedImages = [];
+    const imageMode = el("select", "text_pole tm-image-mode");
+    imageMode.add(new Option("Картинки с цитатой", "together"));
+    imageMode.add(new Option("Картинки и цитата отдельно", "separate"));
+    imageMode.add(new Option("Только картинки", "only"));
+    imageMode.onchange = () => refresh();
+    const onlyImages = () => !fast && imageMode.value === "only";
+    const withCaption = () => !fast && selectedImages.length > 0 && imageMode.value === "together";
+    const captionWarning = el("p", "tm-muted");
     let imagesDelivered = false;
     const pictures = el("details", "tm-pictures");
     const picturesTitle = el("summary", "", "Картинки · тест");
-    const pictureHint = el("p", "tm-muted", "Выбери до 10 картинок. Номера показывают порядок отправки. Картинки отправятся перед цитатой. Быстрая отправка — только текст.");
+    const pictureHint = el("p", "tm-muted", "Выбери до 10 картинок. Номера показывают порядок отправки. Выбери способ отправки ниже. Быстрая отправка — только текст.");
     const pictureGrid = el("div", "tm-picture-grid");
     const candidates = fast ? [] : messageImages(a);
     const cards = [];
-    pictures.append(picturesTitle, pictureHint, pictureGrid);
+    pictures.append(picturesTitle, pictureHint, field("Способ отправки", imageMode), captionWarning, pictureGrid);
     for (const url of candidates) {
       const card = el("label", "tm-picture");
       const checkbox = el("input"); checkbox.type = "checkbox";
@@ -2360,6 +2374,7 @@
         } else if (!checkbox.checked && i >= 0) selectedImages.splice(i, 1);
         for (const c of cards) c.number.textContent = selectedImages.includes(c.url) ? String(selectedImages.indexOf(c.url) + 1) : "";
         picturesTitle.textContent = "Картинки · выбрано " + selectedImages.length;
+        refresh();
       };
       pictureGrid.append(card);
     }
@@ -2587,7 +2602,19 @@
     function paintPreview() {
       if (!preview.open) return;
       const items = [];
-      pieces.forEach((piece, i) => {
+      if (!fast && selectedImages.length) {
+        const gallery = el("div", "tm-attachment-preview");
+        selectedImages.forEach((url, i) => {
+          const tile = el("figure");
+          const img = el("img"); img.src = url; img.alt = "Картинка №" + (i + 1); img.referrerPolicy = "no-referrer";
+          img.onerror = () => img.remove();
+          tile.append(img, el("figcaption", "", "Картинка №" + (i + 1)));
+          gallery.append(tile);
+        });
+        items.push(gallery);
+        if (!onlyImages()) items.push(el("div", "tm-muted", withCaption() ? "Цитата в подписи к картинкам" : "Цитата отдельным сообщением"));
+      }
+      (onlyImages() ? [] : pieces).forEach((piece, i) => {
         if (pieces.length > 1)
           items.push(
             el(
@@ -2621,12 +2648,12 @@
         chat = profile.value,
         key = sessionKey(chat),
         recent = Object.fromEntries(flags.map((k) => [k, opts[k]]));
-      const fingerprint = story && quoteFingerprint(story, key, dest, editor);
+      const fingerprint = story && !onlyImages() && quoteFingerprint(story, key, dest, editor);
       if (fingerprint && !delivered && prefs().sentQuotes?.includes(fingerprint) &&
           !confirm("Этот отрывок из текущего чата уже отправлялся сюда. Отправить ещё раз?"))
         return;
       if (
-        batch.length > 1 &&
+        !onlyImages() && batch.length > 1 &&
         !confirm(
           delivered
             ? "Telegram не подтвердил часть " +
@@ -2649,10 +2676,10 @@
           const blobs = [];
           for (const url of selectedImages) blobs.push(await imageBlob(url));
           status.textContent = "Отправляем картинки…";
-          await sendTo(chat, dest, null, blobs);
+          await sendTo(chat, dest, withCaption() ? batch[0] : null, blobs);
           imagesDelivered = true;
         }
-        while (delivered < batch.length) {
+        while (!onlyImages() && !withCaption() && delivered < batch.length) {
           if (batch.length > 1)
             status.textContent =
               "Отправляем часть " +
@@ -2671,7 +2698,7 @@
 
         const routePatch = story
           ? {
-              sentQuotes: [...(prefs().sentQuotes || []).filter((v) => v !== fingerprint), fingerprint].slice(-10),
+              sentQuotes: fingerprint ? [...(prefs().sentQuotes || []).filter((v) => v !== fingerprint), fingerprint].slice(-10) : (prefs().sentQuotes || []),
               ...storyPatch(story, {
               routes: {
                 ...prefs().stories?.[story]?.routes,
@@ -2728,6 +2755,8 @@
     names.append(charField, personaField);
     let attempted = false;
     function refresh() {
+      for (const node of [names, area, count, meter, wholeToggle, templateField, formatBlock, noteField, noteHint, signatureToggle, signatureField]) node.hidden = onlyImages();
+      if (!onlyImages()) signatureField.hidden = !includeSignature;
       charField.hidden = !opts.character;
       personaField.hidden = !opts.persona;
       const parts = extract(editor);
@@ -2736,7 +2765,7 @@
         note.value.trim() && !selectedTemplate.runs.some((r) => r.k === "note")
           ? "В этом шаблоне нет переменной «Заметка». Комментарий не отправится."
           : "";
-      noteHint.hidden = !noteHint.textContent;
+      noteHint.hidden = onlyImages() || !noteHint.textContent;
       const payload = compileTemplate(
         selectedTemplate,
         parts,
@@ -2756,6 +2785,9 @@
         .filter(Boolean)
         .join(" · ");
       const total = size(payload.text);
+      const captionTooLong = withCaption() && total > 1024;
+      captionWarning.hidden = !captionTooLong;
+      captionWarning.textContent = captionTooLong ? "Подпись Telegram вмещает 1024 символа. Сократи цитату или выбери «Картинки и цитата отдельно»." : "";
       pieces = splitMessage(payload);
       count.textContent =
         total +
@@ -2773,6 +2805,7 @@
         " / " +
         limit +
         (pieces.length > 1 ? " · частей " + pieces.length : "");
+      if (onlyImages()) summary.textContent = "Предпросмотр · картинок: " + selectedImages.length;
       paintPreview();
       send.textContent = sent
         ? "Отправлено"
@@ -2783,6 +2816,7 @@
             : pieces.length > 1
               ? "Разделить и отправить"
               : "Отправить в TG";
+      if (onlyImages() && !busy && !sent) send.textContent = "Отправить картинки в TG";
       const locked = busy || delivered > 0 || imagesDelivered;
       for (const control of scroll.querySelectorAll("input,textarea"))
         control.disabled = locked;
@@ -2790,7 +2824,9 @@
         editor.contentEditable = String(!locked);
       if (delivered && !sent) close.textContent = "Закрыть";
       const missing = [];
-      if (!editor.textContent.trim() || !pieces.length) missing.push(editor);
+      if (!onlyImages() && (!editor.textContent.trim() || !pieces.length)) missing.push(editor);
+      if (onlyImages() && !selectedImages.length) missing.push(pictures);
+      if (captionTooLong) missing.push(captionWarning);
       if (!profile.value || pending(profile.value)) missing.push(profile);
       if (!session || !owner() || (profile.value && !allowed(profile.value)) ||
           (profile.value && !pending(profile.value) && !ready)) missing.push(gear, status);
@@ -2798,8 +2834,8 @@
       const invalid = !ready || missing.length > 0;
       send.disabled = busy || sent;
       send.setAttribute("aria-disabled", String(invalid || send.disabled));
-      if (invalid && !send.disabled) send.textContent = "🚫 Отправить в TG";
-      for (const node of [editor, profile, topic, gear, status]) {
+      if (invalid && !send.disabled) send.textContent = onlyImages() ? "🚫 Отправить картинки в TG" : "🚫 Отправить в TG";
+      for (const node of [editor, profile, topic, gear, status, pictures, captionWarning]) {
         const highlight = attempted && missing.includes(node);
         node.classList.toggle("tm-required", highlight);
         if (highlight) node.setAttribute("aria-invalid", "true");
@@ -2818,6 +2854,7 @@
       }
       reset.disabled = gear.disabled = busy || delivered > 0 || imagesDelivered;
       close.disabled = x.disabled = busy;
+      imageMode.disabled = locked;
       template.disabled = locked;
       profile.disabled = locked || sent || !session;
       topic.disabled = locked || sent || !ready || !isForum(profile.value);
@@ -2881,25 +2918,21 @@
       action("Сбросить настройки этого чата", () => resetChat(true)),
     );
     dialog.replaceChildren(header, resetPanel, scroll);
+    const wholeToggle = check("Сохранить пост целиком", false, (on) => {
+      const next = on ? whole : excerpt;
+      editor.replaceWith(next); editor = next; refresh();
+    });
+    const templateField = field("Шаблон сообщения", template);
+    const noteField = field("Комментарий · необязательно", note);
+    const formatBlock = options(opts, refresh);
+    formatBlock.append(warning);
     scroll.append(
-      names,
-      area,
-      count,
-      meter,
-      check("Сохранить пост целиком", false, (on) => {
-        const next = on ? whole : excerpt;
-        editor.replaceWith(next);
-        editor = next;
-        refresh();
-      }),
-      field("Шаблон сообщения", template),
-      options(opts, refresh),
-      pictures,
-      warning,
+      names, area, count, meter, wholeToggle, templateField,
+      formatBlock, pictures,
       field("Профиль Telegram", profile),
       destinationType,
       topicField,
-      field("Комментарий · необязательно", note),
+      noteField,
       noteHint,
       signatureToggle,
       signatureField,

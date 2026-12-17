@@ -991,3 +991,9 @@ dialog.tm-dialog.tm-fast .tm-status {
 .tm-picture input { position: absolute; bottom: 8px; left: 8px; width: 24px; height: 24px; }
 .tm-picture-number { position: absolute; top: 5px; right: 5px; background: #171728; color: white; border-radius: 50%; min-width: 26px; text-align: center; font-weight: bold; }
 .tm-picture-number:empty { display: none; }
+
+.tm-pictures > summary { cursor:pointer; padding:9px 0; color:var(--tm-accent, inherit); font-weight:600; }
+.tm-attachment-preview { display:grid; grid-template-columns:repeat(auto-fit,minmax(110px,1fr)); gap:8px; }
+.tm-attachment-preview figure { margin:0; }
+.tm-attachment-preview img { width:100%; max-height:240px; object-fit:contain; border-radius:10px; }
+.tm-attachment-preview figcaption { font-size:12px; text-align:center; }
