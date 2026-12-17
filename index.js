@@ -620,7 +620,7 @@
             !window.confirm(
               "Убрать «" +
                 t.name +
-                "» из Tavern Memories? В Telegram всё останется. Корзина очистится при перезагрузке страницы.",
+                "» из Memories? В Telegram всё останется. Корзина очистится при перезагрузке страницы.",
             )
           )
             return;
@@ -684,7 +684,7 @@
     root.id = "tm-settings";
     const toggle = el("div", "inline-drawer-toggle inline-drawer-header");
     toggle.append(
-      el("b", "", "🪻 Tavern Memories · 0.17.1 α"),
+      el("b", "", "Memories · 0.17.1 α"),
       el("div", "inline-drawer-icon fa-solid fa-circle-chevron-down down"),
     );
     const body = el("div", "inline-drawer-content");
@@ -1119,7 +1119,7 @@
               return;
             }
             await sendTo(selected, list.value, {
-              text: "🪻 Tavern Memories · проверка связи",
+              text: "Memories · проверка связи",
               entities: [],
             });
             status.textContent = "Тест отправлен";
@@ -2241,7 +2241,7 @@
     const header = el("header", "tm-header");
     const gear = action("", openSettings);
     gear.classList.add("tm-gear");
-    gear.title = "Настройки Tavern Memories";
+    gear.title = "Настройки Memories";
     gear.setAttribute("aria-label", gear.title);
     const icon = document.createElementNS("http://www.w3.org/2000/svg", "svg");
     icon.setAttribute("viewBox", "0 0 24 24");
@@ -2312,7 +2312,7 @@
         el(
           "b",
           "tm-heading",
-          theme === "standard" ? "🪻 Tavern Memories" : "Tavern Memories",
+          "Memories",
         ),
         controls,
       );
@@ -2779,11 +2779,11 @@
         if (!topic.value) topic.value = "";
       }
       status.textContent = !session
-        ? "Подключите бота в настройках Tavern Memories."
+        ? "Подключите бота в настройках Memories."
         : !id
           ? "Выбери профиль Telegram для этого чата."
           : !owner()
-            ? "В настройках Tavern Memories нажми «Привязать Telegram»."
+            ? "В настройках Memories нажми «Привязать Telegram»."
             : !allowed(id)
               ? "Личные сообщения разрешены только владельцу."
               : pending(id)

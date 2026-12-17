@@ -473,7 +473,7 @@ with sync_playwright() as pw:
  loc('.tm-editor').fill('Новая цитата')
  loc('dialog textarea:not(.tm-signature)').fill('Моя заметка')
  loc('.tm-preview summary').click()
- press('Настройки Tavern Memories')
+ press('Настройки Memories')
  settings='.tm-settings-page'
  assert loc(settings+' .tm-shared').count()==1
  assert loc(settings).evaluate('s=>s.scrollWidth<=s.clientWidth')
@@ -487,14 +487,14 @@ with sync_playwright() as pw:
  assert loc('dialog').get_attribute('data-theme')=='iris'
  assert 'Liana' in loc('.tm-bubble').inner_text()
  topic.select_option('9')
- press('Настройки Tavern Memories')
+ press('Настройки Memories')
  press('Изменить')
  loc(settings+' input[placeholder="Мои истории"]').fill('Moon')
  press('Сохранить профиль')
  page.keyboard.press('Escape')
  assert topic.input_value()=='9' and 'Moon' in profile.inner_text()
  assert loc('.tm-editor').inner_text()=='Новая цитата' and loc('dialog textarea:not(.tm-signature)').input_value()=='Моя заметка'
- press('Настройки Tavern Memories')
+ press('Настройки Memories')
  loc('.tm-x').click()
  assert topic.input_value()=='9'
  result=send()
@@ -576,7 +576,7 @@ with sync_playwright() as pw:
  for ident in ['book','mini','moon','romance','classic','letter','film','archive',custom]:
   menu.select_option(ident)
   assert 'Тайна' in loc('.tm-bubble').inner_text() and 'А🪻Б' in loc('.tm-bubble').inner_text()
- press('Настройки Tavern Memories')
+ press('Настройки Memories')
  assert not loc('dialog .tm-templates').count()
  press('← К цитате')
  assert menu.input_value()==custom
@@ -668,7 +668,7 @@ with sync_playwright() as pw:
  expected=loc('dialog .tm-bubble').text_content()
  assert expected.endswith('#сюжет1 🌿') and 'Один раз' in expected
  assert loc('dialog .tm-count').text_content()==str(len(expected))+' / 4096'
- press('Настройки Tavern Memories')
+ press('Настройки Memories')
  press('← К цитате')
  assert topic.input_value()=='9'
  assert send()['text']==expected
@@ -813,6 +813,24 @@ with sync_playwright() as pw:
  select(True)
  loc('.tm-delivered').wait_for()
  assert 'Уайатт & Лиана' in sent[-1]['text']
+ story('custom')
+ select()
+ note=loc('dialog textarea:not(.tm-signature)')
+ note.fill('Сохранить заметку')
+ press('Сброс настроек чата')
+ press('Вернуть исходные имена')
+ assert names.first.input_value()=='Wyatt' and names.last.input_value()=='Liana'
+ assert topic.input_value()=='9'
+ names.first.fill('Новое имя')
+ before=page.evaluate('p.tavernMemories.stories')
+ press('Сброс настроек чата')
+ page.once('dialog',lambda d:d.accept())
+ press('Сбросить настройки этого чата')
+ assert names.first.input_value()=='Wyatt' and topic.input_value()==''
+ assert note.input_value()=='Сохранить заметку'
+ assert page.evaluate('p.tavernMemories.stories')=={k:v for k,v in before.items() if not k.endswith('"custom"]')}
+ press('Отмена')
+ assert not errors,errors
  boot({'chat':'-23','profiles':{'-23':'Test'},'persona':True,'date':True,'number':True})
  assert not loc('#tm-settings .tm-format').evaluate('e=>e.open')
  assert loc('.tm-volume input').input_value()=='100'
@@ -851,24 +869,6 @@ with sync_playwright() as pw:
   loc('dialog .tm-template').select_option(ident)
   t=loc('.tm-bubble').text_content()
   assert 'А🪻Б' in t and not any(k in t for k in ['⟡','P.S.','Заметка','№','Личная запись','На полях','✧₊⁺','Кому:','От:','REC']), (ident,t)
- press('Отмена')
- assert not errors,errors
- story('custom')
- select()
- note=loc('dialog textarea:not(.tm-signature)')
- note.fill('Сохранить заметку')
- press('Сброс настроек чата')
- press('Вернуть исходные имена')
- assert names.first.input_value()=='Wyatt' and names.last.input_value()=='Liana'
- assert topic.input_value()=='9'
- names.first.fill('Новое имя')
- before=page.evaluate('p.tavernMemories.stories')
- press('Сброс настроек чата')
- page.once('dialog',lambda d:d.accept())
- press('Сбросить настройки этого чата')
- assert names.first.input_value()=='Wyatt' and topic.input_value()==''
- assert note.input_value()=='Сохранить заметку'
- assert page.evaluate('p.tavernMemories.stories')=={k:v for k,v in before.items() if not k.endswith('"custom"]')}
  press('Отмена')
  assert not errors,errors
  print('Chromium OK')

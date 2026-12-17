@@ -1,5 +1,5 @@
 {
-  "display_name": "🪻 Tavern Memories",
+  "display_name": "Memories",
   "loading_order": 100,
   "requires": [],
   "optional": [],
@@ -7,5 +7,5 @@
   "css": "style.css",
   "author": "NIVLADI",
   "version": "0.17.1-alpha",
-  "homePage": "https://github.com/NIVLADI/Tavern-Memories"
+  "homePage": "https://github.com/NIVLADI/NVLD-Memories"
 }
