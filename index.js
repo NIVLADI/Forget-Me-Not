@@ -692,7 +692,7 @@
     root.id = "tm-settings";
     const toggle = el("div", "inline-drawer-toggle inline-drawer-header");
     toggle.append(
-      el("b", "", "🪻 NVLD-Memories 🪻 · 0.17.2 α"),
+      el("b", "", "🪻 NVLD-Memories 🪻 · 0.17.3 α"),
       el("div", "inline-drawer-icon fa-solid fa-circle-chevron-down down"),
     );
     const body = el("div", "inline-drawer-content");
@@ -796,18 +796,28 @@
             commit.click();
           }
         };
+        const addressHelp = el("div", "tm-muted");
+        addressHelp.id = "tm-chat-address-help";
+        chat.setAttribute("aria-describedby", addressHelp.id);
+        const examples = el("ul");
+        for (const [label, guidance] of [
+          ["Личный чат", "Укажи свой числовой ID без минуса, например 123456789. Сначала открой диалог со своим ботом и нажми Start."],
+          ["Группа", "Укажи полный ID группы с минусом, например -123456789. Добавь своего бота в группу."],
+          ["Группа с темами", "Укажи ID всей группы, например -1001234567890. Отдельную тему выберешь после подключения и регистрации темы."],
+          ["Канал", "Укажи числовой ID канала с минусом или публичное имя, например @my_channel. Добавь бота администратором с правом публиковать сообщения."],
+        ]) {
+          const item = el("li");
+          item.append(el("strong", "", label), document.createTextNode(" — " + guidance));
+          examples.append(item);
+        }
+        addressHelp.append(
+          examples,
+          el("p", "", "Вводи ID целиком, со знаком минус, если он есть. Для публичного канала вводи @имя целиком. Ссылки t.me и приглашения в этом поле не принимаются. Бота можно подключить после сохранения профиля."),
+        );
         panel.append(
           field("Название профиля", title),
           field(chat.readOnly ? "ID чата" : "ID чата или @имя канала", chat),
-          ...(!chat.readOnly
-            ? [
-                el(
-                  "p",
-                  "tm-muted",
-                  "Группа или канал — ID с минусом. Для личного диалога укажите свой ID без минуса. Бота можно подключить позже.",
-                ),
-              ]
-            : []),
+          ...(!chat.readOnly ? [addressHelp] : []),
           commit,
           ...(Object.keys(savedProfiles()).length
             ? [action("Отмена", () => draw())]
@@ -953,7 +963,7 @@
             const format = address.startsWith("@") ? "@имя" :
               address.startsWith("-") ? "ID с минусом" : "числовой ID без минуса";
             const content = [
-              "NVLD-Memories 0.17.2-alpha",
+              "NVLD-Memories 0.17.3-alpha",
               "Этап: " + step,
               "Адрес: " + format,
               "Код Telegram: " + (error?.telegramCode ?? "нет"),
