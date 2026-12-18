@@ -714,7 +714,7 @@
     root.id = "tm-settings";
     const toggle = el("div", "inline-drawer-toggle inline-drawer-header");
     toggle.append(
-      el("b", "", "🪻 NVLD-Memories 🪻 · 0.19.2 visual.1"),
+      el("b", "", "🪻 NVLD-Memories 🪻 · 0.19.2 visual.2"),
       el("div", "inline-drawer-icon fa-solid fa-circle-chevron-down down"),
     );
     const body = el("div", "inline-drawer-content");
@@ -985,7 +985,7 @@
             const format = address.startsWith("@") ? "@имя" :
               address.startsWith("-") ? "ID с минусом" : "числовой ID без минуса";
             const content = [
-              "NVLD-Memories 0.19.2-visual.1",
+              "NVLD-Memories 0.19.2-visual.2",
               "Этап: " + step,
               "Адрес: " + format,
               "Код Telegram: " + (error?.telegramCode ?? "нет"),
@@ -2745,7 +2745,7 @@
     send.classList.add("tm-primary", "tm-send");
     const footer = el("footer", "tm-footer");
     footer.append(close, send);
-    const brandCredit = el("a", "tm-brand-credit", "by NVLD · Some moments deserve forever");
+    const brandCredit = el("a", "tm-brand-credit", "Some moments deserve forever · by NVLD");
     brandCredit.href = "https://t.me/nivladish";
     brandCredit.target = "_blank";
     brandCredit.rel = "noopener noreferrer";
