@@ -91,8 +91,20 @@ with sync_playwright() as pw:
  sent.clear()
  select()
  loc('.tm-pictures summary').click();checks.nth(1).check()
- loc('.tm-image-mode').select_option('only')
+ note=loc('dialog textarea[placeholder="Твоя заметка…"]')
+ note.fill('Личная заметка')
+ setting('dialog','Постоянный комментарий')
+ loc('dialog .tm-signature').fill('#личное')
+ press('Картинка')
+ press('Цитата')
+ assert note.input_value()=='Личная заметка'
+ assert loc('dialog .tm-signature').input_value()=='#личное'
+ press('Картинка')
  assert not loc('.tm-names').is_visible()
+ assert not loc('.tm-image-mode').is_visible()
+ assert loc('dialog textarea:visible').count()==1
+ assert loc('.tm-own-caption').is_visible()
+ assert loc('.tm-picture-grid').is_visible()
  loc('.tm-preview summary').click()
  page.wait_for_timeout(200)
  assert loc('.tm-attachment-preview img').count()==1 and loc('.tm-bubble').count()==0
@@ -102,9 +114,9 @@ with sync_playwright() as pw:
  sent.clear()
  select()
  loc('.tm-pictures summary').click()
- loc('.tm-image-mode').select_option('only')
+ press('Картинка')
  assert loc('.tm-send').get_attribute('aria-disabled')=='true'
- loc('.tm-image-mode').select_option('together')
+ press('Цитата')
  assert loc('.tm-names').is_visible()
  checks.nth(0).check()
  loc('dialog [contenteditable=true]').fill('Длинная цитата '*120)
@@ -118,6 +130,36 @@ with sync_playwright() as pw:
  select(True)
  page.wait_for_timeout(4500)
  assert sent and all('method' not in x for x in sent)
+ page.evaluate("for(let i=4;i<=20;i++){const img=new Image();img.src='/image'+i+'.png';document.querySelector('.mes_text').append(img)}")
+ for start in [0,10]:
+  select()
+  press('Картинка')
+  assert loc('.tm-picture input:checked').count()==0
+  if start==0:
+   press('Выбрать первые 10 картинок')
+   assert checks.nth(10).is_disabled()
+   checks.nth(0).uncheck()
+   checks.nth(0).check()
+  else:
+   for i in range(10,20): checks.nth(i).check()
+  assert loc('.tm-picture input:checked').count()==10
+  sent.clear()
+  press('Отправить картинки в TG')
+  loc('dialog[open]').wait_for(state='hidden')
+  assert len(sent)==1 and sent[0]['body'].count('attach://photo')==10
+ sent.clear()
+ page.evaluate("document.querySelector('.mes_text').insertAdjacentHTML('beforeend', '<img src=/image21.png width=200 height=200>')")
+ page.locator('.mes_text img').last.hover()
+ page.get_by_role('button',name='Отправить картинку в TG').click()
+ loc('dialog[open]').wait_for()
+ assert loc('.tm-modes button[aria-pressed=true]').inner_text()=='Картинка'
+ assert loc('.tm-picture input:checked').count()==1
+ assert not loc('.tm-names').is_visible()
+ loc('.tm-own-caption').fill('Моя подпись')
+ press('Отправить картинки в TG')
+ loc('dialog[open]').wait_for(state='hidden')
+ assert len(sent)==1 and sent[0]['method']=='sendPhoto'
+ assert 'Моя подпись' in sent[0]['body'] and 'А🪻Б' not in sent[0]['body']
  assert not errors,errors
  print('PASS: caption album, pictures only, preview, text restore, caption limit, separate, fast text only')
  b.close()

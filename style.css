@@ -1052,3 +1052,11 @@ dialog.tm-dialog.tm-fast .tm-status {
 .tm-dialog .tm-brand-stack::before { content:none; }
 .tm-dialog .tm-brand-stack .tm-heading::after { content:none; }
 .tm-dialog .tm-brand-stack::after { background:linear-gradient(to right, var(--tm-accent) 0 42%, transparent 42% 58%, var(--tm-accent) 58% 100%) center/100% 1px no-repeat; }
+
+.tm-dialog .tm-modes {display:grid;grid-template-columns:1fr 1fr;gap:4px;padding:4px;background:#0002;border-radius:14px;margin:0 0 12px}
+.tm-dialog .tm-modes button.tm-action {width:100%;margin:0;min-height:44px;background:transparent;border:0;border-radius:10px;color:inherit;justify-content:center}
+.tm-dialog .tm-modes button.tm-action[aria-pressed=true] {background:var(--tm-accent,#d5b9ff);color:#17172c;font-weight:600}
+
+.tm-image-action {position:fixed;z-index:2147483640;width:42px;height:42px;border-radius:50%;border:1px solid #fff9;background:#27253dcc;color:#dfbaff;font-size:23px;cursor:pointer;box-shadow:0 2px 12px #0008;backdrop-filter:blur(4px)}
+.tm-image-action:hover {background:#695185;}
+.tm-own-caption {min-height:56px;max-height:160px;resize:vertical;}
