@@ -1060,3 +1060,12 @@ dialog.tm-dialog.tm-fast .tm-status {
 .tm-image-action {position:fixed;z-index:2147483640;width:42px;height:42px;border-radius:50%;border:1px solid #fff9;background:#27253dcc;color:#dfbaff;font-size:23px;cursor:pointer;box-shadow:0 2px 12px #0008;backdrop-filter:blur(4px)}
 .tm-image-action:hover {background:#695185;}
 .tm-own-caption {min-height:56px;max-height:160px;resize:vertical;}
+
+.tm-image-action {z-index:100;}
+.tm-dialog .tm-modes {background:color-mix(in srgb,var(--tm-bg,#171b38) 85%,white);gap:3px;}
+.tm-dialog .tm-modes button.tm-action {background:rgba(255,255,255,.045);color:var(--tm-fg,#f3eefb);opacity:.85;}
+.tm-dialog .tm-modes button.tm-action[aria-pressed=true] {background:color-mix(in srgb,var(--tm-accent,#d5b9ff) 30%,var(--tm-bg,#171b38));color:var(--tm-accent,#d5b9ff);opacity:1;box-shadow:inset 0 -2px var(--tm-accent,#d5b9ff);}
+.tm-attachment-preview img,.tm-attachment-preview figure {pointer-events:none;}
+.tm-loading-dots {display:inline-block;width:1.5em;overflow:hidden;vertical-align:bottom;animation:tm-dots 1.1s steps(4,end) infinite;}
+@keyframes tm-dots {from{width:0}to{width:1.5em}}
+@media (prefers-reduced-motion:reduce) {.tm-loading-dots{animation:none;width:auto}}

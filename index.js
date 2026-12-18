@@ -716,7 +716,7 @@
     root.id = "tm-settings";
     const toggle = el("div", "inline-drawer-toggle inline-drawer-header");
     toggle.append(
-      el("b", "", "🪻 NVLD-Memories 🪻 · 0.19.2 visual.2"),
+      el("b", "", "🪻 NVLD-Memories 🪻 · 0.19.2 visual.3"),
       el("div", "inline-drawer-icon fa-solid fa-circle-chevron-down down"),
     );
     const body = el("div", "inline-drawer-content");
@@ -855,7 +855,7 @@
           (n) => !n.disabled,
         );
         nodes.forEach((n) => (n.disabled = true));
-        status.textContent = "Подождите…";
+        status.replaceChildren(el("span", "", "Подождите"), el("span", "tm-loading-dots", "..."));
         try {
           await fn();
         } catch {
@@ -987,7 +987,7 @@
             const format = address.startsWith("@") ? "@имя" :
               address.startsWith("-") ? "ID с минусом" : "числовой ID без минуса";
             const content = [
-              "NVLD-Memories 0.19.2-visual.2",
+              "NVLD-Memories 0.19.2-visual.3",
               "Этап: " + step,
               "Адрес: " + format,
               "Код Telegram: " + (error?.telegramCode ?? "нет"),
@@ -1219,8 +1219,11 @@
               return;
             }
             await sendTo(selected, list.value, {
-              text: "🪻 NVLD-Memories 🪻 · проверка связи",
-              entities: [],
+              text: "🪻 Forget Me Not 🪻\nSome moments deserve forever\n• проверка связи •",
+              entities: [
+                {type: "bold", offset: 3, length: 13},
+                {type: "italic", offset: 20, length: 28},
+              ],
             });
             status.textContent = "Тест отправлен";
           }),
@@ -2154,15 +2157,22 @@
   let hoveredImage = null;
   function placeImageAction(img) {
     const rect = img.getBoundingClientRect();
-    imageAction.style.top = Math.max(8, rect.top + 8) + "px";
+    const chat = document.querySelector("#chat")?.getBoundingClientRect();
+    if (!img.isConnected || rect.bottom < 0 || rect.top >= innerHeight ||
+        (chat && (rect.top < chat.top || rect.top + 48 > chat.bottom)) ||
+        rect.right < 50 || rect.left >= innerWidth) {
+      imageAction.hidden = true;
+      return;
+    }
+    imageAction.style.top = rect.top + 8 + "px";
     imageAction.style.left = Math.min(innerWidth - 54, rect.right - 50) + "px";
   }
   document.addEventListener("pointerover", e => {
     const img = e.target.closest?.("#chat .mes_text img");
     if (!img || dialog.open) return;
     hoveredImage = img;
-    placeImageAction(img);
     imageAction.hidden = false;
+    placeImageAction(img);
   });
   document.addEventListener("pointerout", e => {
     if (!hoveredImage || e.relatedTarget === imageAction || imageAction.contains(e.relatedTarget)) return;
@@ -2893,7 +2903,7 @@
         pictureHint.textContent = picturesOnly ? "Выбери картинки в порядке отправки. Они уйдут без подписи." : "Выбери до 10 картинок в порядке отправки.";
       selectAll.disabled = locked;
       selectAll.hidden = !onlyImages() || !candidates.length;
-      picturesTitle.textContent = "Картинки · " + selectedImages.length + " / " + imageLimit;
+      picturesTitle.textContent = "Картинки · " + selectedImages.length + " / " + candidates.length;
       if (candidates.length > imageLimit)
         pictureHint.textContent = "До 10 картинок за раз. Чтобы заменить картинку, сними галочку. Для следующей отправки открой окно снова.";
       for (const control of scroll.querySelectorAll("input,textarea"))

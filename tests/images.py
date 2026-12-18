@@ -142,6 +142,7 @@ with sync_playwright() as pw:
    checks.nth(0).check()
   else:
    for i in range(10,20): checks.nth(i).check()
+  assert loc('.tm-pictures summary').inner_text()=='Картинки · 10 / 20'
   assert loc('.tm-picture input:checked').count()==10
   sent.clear()
   press('Отправить картинки в TG')
@@ -149,6 +150,13 @@ with sync_playwright() as pw:
   assert len(sent)==1 and sent[0]['body'].count('attach://photo')==10
  sent.clear()
  page.evaluate("document.querySelector('.mes_text').insertAdjacentHTML('beforeend', '<img src=/image21.png width=200 height=200>')")
+ page.add_style_tag(content='#chat {height:300px;overflow:auto} .mes_text {min-height:1200px}')
+ page.locator('.mes_text img').last.hover()
+ assert page.get_by_role('button',name='Отправить картинку в TG').is_visible()
+ page.evaluate("document.querySelector('#chat').scrollTop=99999")
+ page.wait_for_timeout(100)
+ assert not page.get_by_role('button',name='Отправить картинку в TG').is_visible()
+ page.evaluate("document.querySelector('#chat').scrollTop=0")
  page.locator('.mes_text img').last.hover()
  page.get_by_role('button',name='Отправить картинку в TG').click()
  loc('dialog[open]').wait_for()
