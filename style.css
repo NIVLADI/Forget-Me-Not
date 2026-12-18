@@ -413,12 +413,6 @@ dialog.tm-dialog[open] {
   --tm-bg: #191d3c;
   --tm-accent: #d5b9ff;
 }
-.tm-dialog[data-theme="forest"] {
-  --tm-art: url("themes/forest.svg");
-  --tm-bg: #0e302b;
-  --tm-accent: #95edcc;
-}
-
 dialog.tm-dialog.tm-decor {
   --SmartThemeBlurTintColor: var(--tm-bg);
   --SmartThemeBodyColor: #eef3f6;
@@ -1073,3 +1067,20 @@ dialog.tm-dialog.tm-fast .tm-status {
 .tm-dialog .tm-modes button.tm-action[aria-pressed=true] {background:var(--tm-accent,#d5b9ff);color:#17172c;box-shadow:none;opacity:1;}
 .tm-picture-actions {display:flex;flex-wrap:wrap;gap:8px;margin:0 0 12px;}
 .tm-picture-actions .tm-action {margin:0;}
+
+.tm-dialog .tm-modes button.tm-action[aria-pressed=true] {background:#68349d !important;color:#fff !important;box-shadow:none !important;opacity:1 !important;}
+.tm-dialog[data-theme="iris"] .tm-modes button.tm-action[aria-pressed=true] {background:#585dba !important;}
+.tm-dialog[data-theme="lycoris"] .tm-modes button.tm-action[aria-pressed=true] {background:#b44452 !important;}
+.tm-dialog[data-theme="sakura"] .tm-modes button.tm-action[aria-pressed=true] {background:#a74585 !important;}
+.tm-dialog[data-theme="dandelion"] .tm-modes button.tm-action[aria-pressed=true] {background:#8c7130 !important;}
+.tm-dialog[data-theme="lily"] .tm-modes button.tm-action[aria-pressed=true] {background:#527c92 !important;}
+.tm-dialog[data-theme="forgetmenot"] .tm-modes button.tm-action[aria-pressed=true] {background:#417ab9 !important;}
+.tm-dialog .tm-bubbles {overscroll-behavior:auto;}
+.tm-dialog .tm-footer {flex:none;margin:0 18px;padding-top:10px;border-top:1px solid #ffffff3b;background:var(--tm-bg,#191d3c);}
+.tm-dialog .tm-brand-credit {flex:none;margin:0;padding:4px 10px 12px;background:var(--tm-bg,#191d3c);}
+.tm-picture-sent {position:absolute;top:5px;left:5px;border-radius:6px;padding:3px 5px;background:#1a493de8;color:#fff;font-size:11px;font-weight:600;}
+.tm-dialog[data-theme="sakura"] {--tm-bg:#35253b;--tm-accent:#f0bbdd;}
+.tm-dialog[data-theme="lily"] {--tm-art:url("themes/lily.svg");--tm-bg:#162b3b;--tm-accent:#b9e6f4;}
+.tm-dialog[data-theme="forgetmenot"] {--tm-art:url("themes/forgetmenot.svg");--tm-bg:#17263d;--tm-accent:#a8d1ff;}
+.tm-dialog .tm-footer[hidden],.tm-dialog .tm-brand-credit[hidden] {display:none !important;}
+.tm-dialog.tm-fast > .tm-footer,.tm-dialog.tm-fast > .tm-brand-credit {display:none !important;}

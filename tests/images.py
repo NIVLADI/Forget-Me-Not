@@ -91,6 +91,7 @@ with sync_playwright() as pw:
  sent.clear()
  select()
  loc('.tm-pictures summary').click();checks.nth(1).check()
+ assert loc('.tm-picture-sent:not([hidden])').count()==2
  note=loc('dialog textarea[placeholder="Твоя заметка…"]')
  note.fill('Личная заметка')
  setting('dialog','Постоянный комментарий')

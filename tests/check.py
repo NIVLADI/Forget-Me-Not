@@ -105,7 +105,7 @@ with sync_playwright() as pw:
  assert topic.input_value()=='5'
  y=loc('.tm-header').bounding_box()['y']
  setting('dialog','Добавлять номер сообщения')
- loc('dialog textarea:not(.tm-signature)').fill('Тест :з')
+ loc('dialog textarea[placeholder="Твоя заметка…"]').fill('Тест :з')
  loc('.tm-scroll').evaluate('e=>e.scrollTop=e.scrollHeight')
  assert loc('.tm-scroll').evaluate('e=>e.scrollTop')>0 and loc('.tm-header').bounding_box()['y']==y
  d=send()
@@ -159,7 +159,7 @@ with sync_playwright() as pw:
  assert loc('.tm-bubble').count()==1
  loc('.tm-editor').evaluate("""e=>{e.innerHTML='<em>'+ 'я'.repeat(4095)+'👩‍🌾'+'б'.repeat(125)+'</em>';e.dispatchEvent(new Event('input',{bubbles:true}))}""")
  setting('dialog','Сохранять форматирование')
- loc('dialog textarea:not(.tm-signature)').fill('<img src=x> Моя заметка')
+ loc('dialog textarea[placeholder="Твоя заметка…"]').fill('<img src=x> Моя заметка')
  assert not loc('.tm-bubble img').count()
  expected=loc('.tm-bubble').all_text_contents()
  assert len(expected)==2 and max(map(len,expected))<=4096
@@ -168,7 +168,7 @@ with sync_playwright() as pw:
  page.once('dialog',lambda d:d.accept())
  press('Разделить и отправить')
  page.get_by_text('Подтверждено 1 из 2',exact=False).wait_for(timeout=7000)
- assert loc('dialog textarea:not(.tm-signature)').is_disabled()
+ assert loc('dialog textarea[placeholder="Твоя заметка…"]').is_disabled()
  page.once('dialog',lambda d:d.accept())
  press('Продолжить с части 2')
  loc('dialog[open]').wait_for(state='hidden',timeout=7000)
@@ -277,7 +277,7 @@ with sync_playwright() as pw:
  assert send()['chat_id']=='-23'
  # Opt in only after a successful connection. An ordinary session leaves no token.
  assert 'botToken' not in page.evaluate('p.tavernMemories')
- assert loc('#tm-settings .tm-behavior input').count()==3
+ assert loc('#tm-settings .tm-behavior input').count()==4
  assert loc('#tm-settings .tm-options:not(.tm-connection):not(.tm-behavior) input').count()==5
  press('Отключить')
  setting('#tm-settings','Запомнить токен в SillyTavern')
@@ -453,7 +453,7 @@ with sync_playwright() as pw:
   select()
   assert loc('dialog').get_attribute('data-theme')==new
   loc('.tm-x').click()
- for w,name in [(320,'lilac'),(390,'iris'),(320,'sakura'),(390,'lycoris'),(390,'dandelion'),(430,'forest'),(700,'sakura')]:
+ for w,name in [(320,'lilac'),(390,'iris'),(320,'sakura'),(390,'lycoris'),(390,'dandelion'),(430,'lily'),(390,'forgetmenot'),(700,'sakura')]:
   page.set_viewport_size({'width':w,'height':650})
   loc('.tm-theme').select_option(name)
   select()
@@ -489,7 +489,7 @@ with sync_playwright() as pw:
  page.set_viewport_size({'width':320,'height':650})
  select()
  loc('.tm-editor').fill('Новая цитата')
- loc('dialog textarea:not(.tm-signature)').fill('Моя заметка')
+ loc('dialog textarea[placeholder="Твоя заметка…"]').fill('Моя заметка')
  loc('.tm-preview summary').click()
  press('Настройки 🪻 NVLD-Memories 🪻')
  settings='.tm-settings-page'
@@ -511,7 +511,7 @@ with sync_playwright() as pw:
  press('Сохранить профиль')
  page.keyboard.press('Escape')
  assert topic.input_value()=='9' and 'Moon' in profile.inner_text()
- assert loc('.tm-editor').inner_text()=='Новая цитата' and loc('dialog textarea:not(.tm-signature)').input_value()=='Моя заметка'
+ assert loc('.tm-editor').inner_text()=='Новая цитата' and loc('dialog textarea[placeholder="Твоя заметка…"]').input_value()=='Моя заметка'
  press('Настройки 🪻 NVLD-Memories 🪻')
  loc('.tm-x').click()
  assert topic.input_value()=='9'
@@ -588,7 +588,7 @@ with sync_playwright() as pw:
  select()
  menu=loc('dialog .tm-template')
  assert menu.input_value()==custom
- loc('dialog textarea:not(.tm-signature)').fill('Тайна')
+ loc('dialog textarea[placeholder="Твоя заметка…"]').fill('Тайна')
  loc('.tm-preview summary').click()
  loc('.tm-bubble .tm-f-spoiler').first.wait_for()
  for ident in ['book','mini','moon','romance','classic','letter','film','archive',custom]:
@@ -632,7 +632,7 @@ with sync_playwright() as pw:
  select()
  menu.select_option(label='С нуля')
  loc('.tm-editor').fill('л'*4800)
- loc('dialog textarea:not(.tm-signature)').fill('Не входит')
+ loc('dialog textarea[placeholder="Твоя заметка…"]').fill('Не входит')
  assert loc('dialog').get_by_text('Комментарий не отправится',exact=False).is_visible()
  before=len(sent)
  page.once('dialog',lambda d:d.accept())
@@ -675,7 +675,7 @@ with sync_playwright() as pw:
  topic.select_option('9')
  menu.select_option('moon')
  setting('dialog','Добавлять имя персоны')
- note=loc('dialog textarea:not(.tm-signature)')
+ note=loc('dialog textarea[placeholder="Твоя заметка…"]')
  sig=loc('dialog .tm-signature')
  assert not sig.is_visible()
  note.fill('Один раз')
@@ -833,7 +833,7 @@ with sync_playwright() as pw:
  assert 'Уайатт & Лиана' in sent[-1]['text']
  story('custom')
  select()
- note=loc('dialog textarea:not(.tm-signature)')
+ note=loc('dialog textarea[placeholder="Твоя заметка…"]')
  note.fill('Сохранить заметку')
  press('Сброс настроек чата')
  press('Вернуть исходные имена')
@@ -859,7 +859,7 @@ with sync_playwright() as pw:
  connect()
  select()
  edit=loc('.tm-editor')
- note=loc('dialog textarea:not(.tm-signature)')
+ note=loc('dialog textarea[placeholder="Твоя заметка…"]')
  height=lambda n:n.bounding_box()['height']
  h=height(edit)
  nh=height(note)

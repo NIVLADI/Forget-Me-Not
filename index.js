@@ -57,15 +57,17 @@
   const themes = new Map([
     ["standard", "🎨 Стандартная"],
     ["lilac", "🪻 Сиреневый сад"],
-    ["forest", "🍄 Зачарованный лес"],
-    ["iris", "🦋 Полуночный вальс"],
-    ["dandelion", "🌻 Солнечный шёпот"],
-    ["lycoris", "💔 Багровая разлука"],
+    ["iris", "♠️ Ирисовый пасьянс"],
+    ["lycoris", "💔 Багровый вальс"],
     ["sakura", "🌸 Весеннее признание"],
+    ["dandelion", "🌻 Солнечный шёпот"],
+    ["lily", "🌺 Лунные лилии"],
+    ["forgetmenot", "🩵 Незабудки"],
   ]);
   const themeName = () =>
     prefs().theme === "peony" ? "sakura" :
     prefs().theme === "moon" ? "lilac" :
+    prefs().theme === "forest" ? "lily" :
     themes.has(prefs().theme) ? prefs().theme : "standard";
   function appearance() {
     const section = el("div", "tm-appearance");
@@ -724,7 +726,7 @@
     root.id = "tm-settings";
     const toggle = el("div", "inline-drawer-toggle inline-drawer-header");
     toggle.append(
-      el("b", "", "🪻 NVLD-Memories 🪻 · 0.19.2 visual.5"),
+      el("b", "", "🪻 NVLD-Memories 🪻 · 0.19.2 visual.6"),
       el("div", "inline-drawer-icon fa-solid fa-circle-chevron-down down"),
     );
     const body = el("div", "inline-drawer-content");
@@ -995,7 +997,7 @@
             const format = address.startsWith("@") ? "@имя" :
               address.startsWith("-") ? "ID с минусом" : "числовой ID без минуса";
             const content = [
-              "NVLD-Memories 0.19.2-visual.5",
+              "NVLD-Memories 0.19.2-visual.6",
               "Этап: " + step,
               "Адрес: " + format,
               "Код Telegram: " + (error?.telegramCode ?? "нет"),
@@ -2308,7 +2310,8 @@
     lycoris: "M11 4Q5 0 2 5Q-2 11 11 21L9 14L12 11L8 9ZM14 4Q20 0 22 5Q26 11 13 21L12 15L16 10L11 8Z",
     dandelion: "M12 1L15 8L23 9L17 14L19 22L12 18L5 22L7 14L1 9L9 8Z",
     iris: "M11 11Q1 -3 1 6Q1 12 6 13Q1 17 6 21Q10 22 11 15ZM13 11Q23 -3 23 6Q23 12 18 13Q23 17 18 21Q14 22 13 15ZM11 9H13V18H11Z",
-    forest: "M2 13Q0 13 1 10Q12 -7 23 10Q24 13 22 13ZM9 15H15L17 21Q12 24 7 21ZM6 10a1.4 1.4 0 1 0 2.8 0a1.4 1.4 0 1 0 -2.8 0M11 6a1.5 1.5 0 1 0 3 0a1.5 1.5 0 1 0 -3 0M16 10a1 1 0 1 0 2 0a1 1 0 1 0 -2 0",
+    lily: "M12 12Q2 -2 1 8Q1 14 9 14Q2 22 9 23Q12 24 12 16Q12 24 15 23Q22 22 15 14Q23 14 23 8Q22 -2 12 12Z",
+    forgetmenot: "M12 4Q8 0 5 4Q2 7 8 11Q1 11 2 17Q4 21 10 16Q9 23 14 22Q19 21 15 15Q22 19 23 13Q23 9 16 11Q22 6 18 3Q15 1 12 4Z",
   };
   // Compact non-cryptographic fingerprint for the last 10 confirmed quotes.
   function quoteFingerprint(story, destination, topic, editor) {
@@ -2409,6 +2412,13 @@
     }
     const profile = storyProfiles(story ? route()?.chat : quoteProfile());
     const selectedImages = [];
+    const sentImageKey = story ? story + ":" + id : null;
+    const confirmedImages = new Set(sentImageKey ? prefs().sentImages?.[sentImageKey] || [] : []);
+    const imageFingerprint = (url) => {
+      let hash = 2166136261;
+      for (let i = 0; i < url.length; i++) hash = Math.imul(hash ^ url.charCodeAt(i), 16777619);
+      return (hash >>> 0).toString(36);
+    };
     const imageMode = el("select", "text_pole tm-image-mode");
     imageMode.add(new Option("Картинки с цитатой", "together"));
     imageMode.add(new Option("Картинки и цитата отдельно", "separate"));
@@ -2469,7 +2479,9 @@
       const checkbox = el("input"); checkbox.type = "checkbox";
       const image = el("img"); image.src = url; image.alt = "Картинка из сообщения"; image.loading = "lazy"; image.referrerPolicy = "no-referrer";
       const number = el("span", "tm-picture-number");
-      card.append(image, checkbox, number);
+      const sentMark = el("span", "tm-picture-sent", "✓ Отправлено");
+      sentMark.hidden = !confirmedImages.has(imageFingerprint(url));
+      card.append(image, checkbox, number, sentMark);
       cards.push({checkbox, number, url});
       image.onerror = () => {
         const index = candidates.indexOf(url);
@@ -2595,6 +2607,7 @@
       updatedFlags.clear();
       inSettings = true;
       scroll.hidden = true;
+      footer.hidden = brandCredit.hidden = true;
       settingsPage.append(sharedSettings);
       dialog.append(settingsPage);
       settingsPage.scrollTop = 0;
@@ -2607,6 +2620,7 @@
       restoreSettings();
       settingsPage.remove();
       scroll.hidden = false;
+      footer.hidden = brandCredit.hidden = false;
       paintHeader();
       for (const key of updatedFlags) {
         opts[key] = prefs()[key];
@@ -2786,6 +2800,12 @@
             : withCaption() ? batch[0] : null;
           await sendTo(chat, dest, imageCaption, blobs);
           imagesDelivered = true;
+          if (sentImageKey) {
+            for (const url of selectedImages) confirmedImages.add(imageFingerprint(url));
+            const previous = {...prefs().sentImages, [sentImageKey]: [...confirmedImages].slice(-100)};
+            const entries = Object.entries(previous).slice(-100);
+            save({sentImages: Object.fromEntries(entries)});
+          }
         }
         while (!onlyImages() && !withCaption() && delivered < batch.length) {
           if (batch.length > 1)
@@ -3066,9 +3086,8 @@
       signatureField,
       preview,
       status,
-      footer,
-      brandCredit,
     );
+    dialog.append(footer, brandCredit);
     hideFlower();
 
     function choose() {
