@@ -162,6 +162,14 @@
     const behavior = el("div", "tm-options tm-behavior");
     behavior.append(el("b", "", "Настройки расширения"));
     if (!local) behavior.append(check(
+      "Показывать значок на картинках",
+      prefs().showImageButton !== false,
+      (showImageButton) => {
+        save({ showImageButton });
+        if (!showImageButton) imageAction.hidden = true;
+      },
+    ));
+    if (!local) behavior.append(check(
       "Давать 3 секунды на отмену быстрой отправки",
       prefs().quickDelay !== false,
       (quickDelay) => save({ quickDelay }),
@@ -716,7 +724,7 @@
     root.id = "tm-settings";
     const toggle = el("div", "inline-drawer-toggle inline-drawer-header");
     toggle.append(
-      el("b", "", "🪻 NVLD-Memories 🪻 · 0.19.2 visual.3"),
+      el("b", "", "🪻 NVLD-Memories 🪻 · 0.19.2 visual.4"),
       el("div", "inline-drawer-icon fa-solid fa-circle-chevron-down down"),
     );
     const body = el("div", "inline-drawer-content");
@@ -987,7 +995,7 @@
             const format = address.startsWith("@") ? "@имя" :
               address.startsWith("-") ? "ID с минусом" : "числовой ID без минуса";
             const content = [
-              "NVLD-Memories 0.19.2-visual.3",
+              "NVLD-Memories 0.19.2-visual.4",
               "Этап: " + step,
               "Адрес: " + format,
               "Код Telegram: " + (error?.telegramCode ?? "нет"),
@@ -2168,17 +2176,23 @@
     imageAction.style.left = Math.min(innerWidth - 54, rect.right - 50) + "px";
   }
   document.addEventListener("pointerover", e => {
+    if (prefs().showImageButton === false || dialog.open) return;
     const img = e.target.closest?.("#chat .mes_text img");
-    if (!img || dialog.open) return;
+    if (!img) return;
     hoveredImage = img;
     imageAction.hidden = false;
     placeImageAction(img);
   });
-  document.addEventListener("pointerout", e => {
-    if (!hoveredImage || e.relatedTarget === imageAction || imageAction.contains(e.relatedTarget)) return;
-    if (e.target === hoveredImage) imageAction.hidden = true;
+  document.addEventListener("pointermove", e => {
+    if (prefs().showImageButton === false || !hoveredImage || dialog.open) return;
+    const rect = hoveredImage.getBoundingClientRect();
+    const inside = e.clientX >= rect.left && e.clientX <= rect.right &&
+      e.clientY >= rect.top && e.clientY <= rect.bottom;
+    if (inside || e.target === imageAction) {
+      imageAction.hidden = false;
+      placeImageAction(hoveredImage);
+    } else imageAction.hidden = true;
   });
-  imageAction.addEventListener("pointerleave", () => { imageAction.hidden = true; });
   document.addEventListener("scroll", () => {
     if (!imageAction.hidden && hoveredImage) placeImageAction(hoveredImage);
   }, true);
