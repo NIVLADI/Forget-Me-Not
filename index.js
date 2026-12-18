@@ -714,7 +714,7 @@
     root.id = "tm-settings";
     const toggle = el("div", "inline-drawer-toggle inline-drawer-header");
     toggle.append(
-      el("b", "", "🪻 NVLD-Memories 🪻 · 0.19.1 α"),
+      el("b", "", "🪻 NVLD-Memories 🪻 · 0.19.2 α"),
       el("div", "inline-drawer-icon fa-solid fa-circle-chevron-down down"),
     );
     const body = el("div", "inline-drawer-content");
@@ -985,7 +985,7 @@
             const format = address.startsWith("@") ? "@имя" :
               address.startsWith("-") ? "ID с минусом" : "числовой ID без минуса";
             const content = [
-              "NVLD-Memories 0.19.1-alpha",
+              "NVLD-Memories 0.19.2-alpha",
               "Этап: " + step,
               "Адрес: " + format,
               "Код Telegram: " + (error?.telegramCode ?? "нет"),
@@ -2459,18 +2459,6 @@
       }
       x.setAttribute("aria-label", "Закрыть");
       controls.append(x);
-      {
-        const emblem = el("span", "tm-emblem");
-        const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
-        svg.setAttribute("viewBox", "0 0 24 24");
-        const icon = document.createElementNS(svg.namespaceURI, "path");
-        icon.setAttribute("d", "M7 2A8 8 0 1 0 7 22A7 7 0 1 1 7 2Z M17 2A8 8 0 1 1 17 22A7 7 0 1 0 17 2Z");
-        icon.setAttribute("fill-rule", "evenodd");
-        svg.append(icon);
-        emblem.append(svg);
-        emblem.setAttribute("aria-hidden", "true");
-        header.append(emblem);
-      }
       const brand = el("div", "tm-brand-stack");
       brand.append(el("b", "tm-heading", "Forget Me Not"));
       header.append(brand, controls);

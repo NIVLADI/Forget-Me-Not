@@ -459,7 +459,7 @@ with sync_playwright() as pw:
   select()
   page.wait_for_function("()=>document.querySelector('dialog').dataset.theme===p.tavernMemories.theme")
   assert loc('.tm-heading').evaluate("e=>Math.abs(e.getBoundingClientRect().left+e.offsetWidth/2-innerWidth/2)<2")
-  assert loc(".tm-emblem").evaluate("e=>getComputedStyle(e).color===getComputedStyle(document.querySelector('.tm-heading'),'::after').color")
+  assert loc(".tm-emblem").count()==0
   assert loc('.tm-header').bounding_box()['height']<=170
   assert loc('.tm-header').evaluate("""e=>{let l=getComputedStyle(e,'::before'),r=getComputedStyle(e,'::after');return l.top==='0px'&&l.top===r.top&&l.width===r.width&&e.scrollWidth<=e.clientWidth}""")
   color=loc('.tm-send').evaluate("e=>getComputedStyle(e).backgroundColor")

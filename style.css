@@ -1028,3 +1028,6 @@ dialog.tm-dialog.tm-fast .tm-status {
 .tm-dialog.tm-decor .tm-header:not(.tm-config-header) :is(.tm-x,.tm-gear,.tm-reset):focus-visible {
   background:rgba(255,255,255,.35) !important;
 }
+
+.tm-dialog .tm-brand-stack::after { content:"─────  ✦  ─────"; font-size:17px; letter-spacing:1px; }
+.tm-dialog.tm-decor .tm-header:not(.tm-config-header) { padding-top:5px; }
