@@ -55,20 +55,21 @@
     return l;
   }
   const themes = new Map([
-    ["standard", "🎨 Стандартная"],
+    ["forgetmenot", "🩵 Не забывай меня"],
     ["lilac", "🪻 Сиреневый сад"],
     ["iris", "♠️ Ирисовый пасьянс"],
+    ["poppy", "❤️ Алые маки"],
     ["lycoris", "💔 Багровый вальс"],
     ["sakura", "🌸 Весеннее признание"],
     ["dandelion", "🌻 Солнечный шёпот"],
     ["lily", "🌺 Лунные лилии"],
-    ["forgetmenot", "🩵 Незабудки"],
   ]);
   const themeName = () =>
+    ["diary", "standard"].includes(prefs().theme) ? "poppy" :
     prefs().theme === "peony" ? "sakura" :
     prefs().theme === "moon" ? "lilac" :
     prefs().theme === "forest" ? "lily" :
-    themes.has(prefs().theme) ? prefs().theme : "standard";
+    themes.has(prefs().theme) ? prefs().theme : "forgetmenot";
   function appearance() {
     const section = el("div", "tm-appearance");
     const picker = el("select", "text_pole tm-theme");
@@ -726,7 +727,7 @@
     root.id = "tm-settings";
     const toggle = el("div", "inline-drawer-toggle inline-drawer-header");
     toggle.append(
-      el("b", "", "🪻 NVLD-Memories 🪻 · 0.19.2 visual.6"),
+      el("b", "", "🪻 NVLD-Memories 🪻 · 0.19.2 visual.7"),
       el("div", "inline-drawer-icon fa-solid fa-circle-chevron-down down"),
     );
     const body = el("div", "inline-drawer-content");
@@ -997,7 +998,7 @@
             const format = address.startsWith("@") ? "@имя" :
               address.startsWith("-") ? "ID с минусом" : "числовой ID без минуса";
             const content = [
-              "NVLD-Memories 0.19.2-visual.6",
+              "NVLD-Memories 0.19.2-visual.7",
               "Этап: " + step,
               "Адрес: " + format,
               "Код Telegram: " + (error?.telegramCode ?? "нет"),
@@ -2305,6 +2306,7 @@
     return { stories: { ...stories, [key]: { ...stories[key], ...changes } } };
   }
   const motifs = {
+    poppy: "M12 9C-2 -4 -3 15 6 16Q12 24 18 16C27 15 26 -4 12 9Z",
     lilac: "M16 2A10 10 0 1 0 22 17A10 10 0 0 1 16 2Z",
     sakura: "M12 22C9 19 1 14 1 8A6 6 0 0 1 12 5A6 6 0 0 1 23 8C23 14 15 19 12 22Z",
     lycoris: "M11 4Q5 0 2 5Q-2 11 11 21L9 14L12 11L8 9ZM14 4Q20 0 22 5Q26 11 13 21L12 15L16 10L11 8Z",
@@ -2457,9 +2459,10 @@
     const cards = [];
     const selectAll = action(candidates.length > imageLimit ? "Выбрать первые 10 картинок" : "Выбрать все картинки", () => {
       selectedImages.splice(0, selectedImages.length, ...candidates.slice(0, imageLimit));
-      cards.forEach((c, i) => {
-        c.checkbox.checked = i < imageLimit;
-        c.number.textContent = c.checkbox.checked ? String(i + 1) : "";
+      cards.forEach((c) => {
+        const i = selectedImages.indexOf(c.url);
+        c.checkbox.checked = i >= 0;
+        c.number.textContent = i >= 0 ? String(i + 1) : "";
       });
       refresh();
     });
@@ -2488,6 +2491,8 @@
         if (index >= 0) candidates.splice(index, 1);
         const selected = selectedImages.indexOf(url);
         if (selected >= 0) selectedImages.splice(selected, 1);
+        const cardIndex = cards.findIndex(item => item.url === url);
+        if (cardIndex >= 0) cards.splice(cardIndex, 1);
         card.remove();
         for (const item of cards) {
           item.number.textContent = selectedImages.includes(item.url)
@@ -2573,7 +2578,7 @@
     function paintHeader() {
       const theme = themeName();
       dialog.dataset.theme = theme;
-      dialog.classList.toggle("tm-decor", theme !== "standard");
+      dialog.classList.add("tm-decor");
       header.replaceChildren();
       header.classList.toggle("tm-config-header", inSettings);
       if (inSettings) {

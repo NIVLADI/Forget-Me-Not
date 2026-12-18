@@ -448,12 +448,12 @@ with sync_playwright() as pw:
  select()
  assert loc('dialog').get_attribute('data-theme')=='lilac'
  loc('.tm-x').click()
- for old,new in [('diary','standard'),('peony','sakura')]:
+ for old,new in [('diary','poppy'),('standard','poppy'),('peony','sakura')]:
   page.evaluate('t=>p.tavernMemories.theme=t',old)
   select()
   assert loc('dialog').get_attribute('data-theme')==new
   loc('.tm-x').click()
- for w,name in [(320,'lilac'),(390,'iris'),(320,'sakura'),(390,'lycoris'),(390,'dandelion'),(430,'lily'),(390,'forgetmenot'),(700,'sakura')]:
+ for w,name in [(320,'lilac'),(390,'iris'),(390,'poppy'),(320,'sakura'),(390,'lycoris'),(390,'dandelion'),(430,'lily'),(390,'forgetmenot'),(700,'sakura')]:
   page.set_viewport_size({'width':w,'height':650})
   loc('.tm-theme').select_option(name)
   select()

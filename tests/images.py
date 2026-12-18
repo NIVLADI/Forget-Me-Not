@@ -182,6 +182,9 @@ with sync_playwright() as pw:
  press('Картинка')
  before=loc('.tm-picture').count()
  loc('.tm-picture img').first.evaluate('e=>e.dispatchEvent(new Event("error"))')
+ press('Выбрать первые 10 картинок')
+ assert loc('.tm-picture-number').all_text_contents()[:10]==[str(i+1) for i in range(10)]
+ assert loc('.tm-picture input:checked').count()==10
  assert loc('.tm-picture').count()==before-1
  assert loc('.tm-pictures summary').inner_text().endswith('/ '+str(before-1))
  press('Отмена')

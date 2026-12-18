@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 180 140">
+<defs>
+<radialGradient id="red"><stop stop-color="#381828"/><stop offset=".38" stop-color="#af1922"/><stop offset=".78" stop-color="#ee3927"/><stop offset="1" stop-color="#ff7552"/></radialGradient>
+<g id="b">
+<path fill="url(#red)" d="M-25 1Q-34 -12 -24 -20Q-11 -30 0 -19Q17 -31 26 -17Q32 -8 23 3Q29 19 14 23Q5 27 -3 20Q-26 26 -25 1"/>
+<path fill="none" stroke="#951721" opacity=".6" d="M-21 -15Q-7 -16 0 0L17 -19M-25 1Q-12 5 0 0Q15 -4 23 3M-3 20L0 0L16 17"/>
+<circle r="8" fill="#271c2a"/><circle r="9" stroke="#302032" stroke-dasharray="1 2" stroke-width="4" fill="none"/><circle r="4" fill="#9eaa71" stroke="#e6c07b" stroke-dasharray="1 1"/>
+</g></defs>
+<path d="M1 134Q13 42 110 26M6 110Q32 86 79 91M19 79Q4 35 33 21M62 43Q109 6 159 14" stroke="#8ba46d" stroke-width="2" fill="none"/>
+<path fill="#769462" d="M12 108L33 84L32 92L51 84L37 100L39 103ZM53 53L49 25L58 34L67 6L68 32ZM147 14Q163 -1 170 17Q162 27 147 14M25 25Q29 9 44 24Q35 36 25 25"/>
+<use href="#b" transform="translate(36 62) rotate(-23)"/><use href="#b" transform="translate(104 25) scale(.8)"/><use href="#b" transform="translate(77 91) rotate(30) scale(.52)"/>
+</svg>
