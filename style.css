@@ -1031,3 +1031,18 @@ dialog.tm-dialog.tm-fast .tm-status {
 
 .tm-dialog .tm-brand-stack::after { content:"─────  ✦  ─────"; font-size:17px; letter-spacing:1px; }
 .tm-dialog.tm-decor .tm-header:not(.tm-config-header) { padding-top:5px; }
+/* Visual study: larger, clearer floral corners using the existing theme artwork. */
+.tm-dialog.tm-decor .tm-header::before,
+.tm-dialog.tm-decor .tm-header::after {
+  width: min(41%, 190px);
+  opacity: 1;
+  background-size: contain;
+}
+.tm-dialog.tm-decor .tm-header:not(.tm-config-header) {
+  min-height: 112px;
+  padding-top: 20px;
+  overflow: hidden;
+}
+.tm-dialog.tm-decor .tm-header .tm-heading {
+  text-shadow: 0 2px 6px var(--tm-bg, #16192f);
+}
