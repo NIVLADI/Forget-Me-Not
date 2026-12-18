@@ -144,6 +144,11 @@ with sync_playwright() as pw:
    for i in range(10,20): checks.nth(i).check()
   assert loc('.tm-pictures summary').inner_text()=='Картинки · 10 / 20'
   assert loc('.tm-picture input:checked').count()==10
+  if start==0:
+   press('Снять выделение')
+   assert loc('.tm-picture input:checked').count()==0
+   press('Выбрать первые 10 картинок')
+   assert loc('.tm-picture input:checked').count()==10
   sent.clear()
   press('Отправить картинки в TG')
   loc('dialog[open]').wait_for(state='hidden')
@@ -172,6 +177,13 @@ with sync_playwright() as pw:
  loc('dialog[open]').wait_for(state='hidden')
  assert len(sent)==1 and sent[0]['method']=='sendPhoto'
  assert 'Моя подпись' in sent[0]['body'] and 'А🪻Б' not in sent[0]['body']
+ select()
+ press('Картинка')
+ before=loc('.tm-picture').count()
+ loc('.tm-picture img').first.evaluate('e=>e.dispatchEvent(new Event("error"))')
+ assert loc('.tm-picture').count()==before-1
+ assert loc('.tm-pictures summary').inner_text().endswith('/ '+str(before-1))
+ press('Отмена')
  assert not errors,errors
  print('PASS: caption album, pictures only, preview, text restore, caption limit, separate, fast text only')
  b.close()

@@ -724,7 +724,7 @@
     root.id = "tm-settings";
     const toggle = el("div", "inline-drawer-toggle inline-drawer-header");
     toggle.append(
-      el("b", "", "🪻 NVLD-Memories 🪻 · 0.19.2 visual.4"),
+      el("b", "", "🪻 NVLD-Memories 🪻 · 0.19.2 visual.5"),
       el("div", "inline-drawer-icon fa-solid fa-circle-chevron-down down"),
     );
     const body = el("div", "inline-drawer-content");
@@ -995,7 +995,7 @@
             const format = address.startsWith("@") ? "@имя" :
               address.startsWith("-") ? "ID с минусом" : "числовой ID без минуса";
             const content = [
-              "NVLD-Memories 0.19.2-visual.4",
+              "NVLD-Memories 0.19.2-visual.5",
               "Этап: " + step,
               "Адрес: " + format,
               "Код Telegram: " + (error?.telegramCode ?? "нет"),
@@ -2453,7 +2453,17 @@
       });
       refresh();
     });
-    pictures.append(picturesTitle, pictureHint, modeField, selectAll, captionWarning, pictureGrid);
+    const clearSelection = action("Снять выделение", () => {
+      selectedImages.length = 0;
+      for (const {checkbox, number} of cards) {
+        checkbox.checked = false;
+        number.textContent = "";
+      }
+      refresh();
+    });
+    const pictureActions = el("div", "tm-picture-actions");
+    pictureActions.append(selectAll, clearSelection);
+    pictures.append(picturesTitle, pictureHint, modeField, pictureActions, captionWarning, pictureGrid);
     for (const url of candidates) {
       const card = el("label", "tm-picture");
       const checkbox = el("input"); checkbox.type = "checkbox";
@@ -2461,6 +2471,18 @@
       const number = el("span", "tm-picture-number");
       card.append(image, checkbox, number);
       cards.push({checkbox, number, url});
+      image.onerror = () => {
+        const index = candidates.indexOf(url);
+        if (index >= 0) candidates.splice(index, 1);
+        const selected = selectedImages.indexOf(url);
+        if (selected >= 0) selectedImages.splice(selected, 1);
+        card.remove();
+        for (const item of cards) {
+          item.number.textContent = selectedImages.includes(item.url)
+            ? String(selectedImages.indexOf(item.url) + 1) : "";
+        }
+        refresh();
+      };
       checkbox.onchange = () => {
         const i = selectedImages.indexOf(url);
         if (checkbox.checked && i < 0) {
@@ -2916,7 +2938,9 @@
       if (candidates.length && candidates.length <= imageLimit)
         pictureHint.textContent = picturesOnly ? "Выбери картинки в порядке отправки. Они уйдут без подписи." : "Выбери до 10 картинок в порядке отправки.";
       selectAll.disabled = locked;
-      selectAll.hidden = !onlyImages() || !candidates.length;
+      clearSelection.disabled = locked || !selectedImages.length;
+      pictureActions.hidden = !candidates.length;
+      selectAll.hidden = !onlyImages();
       picturesTitle.textContent = "Картинки · " + selectedImages.length + " / " + candidates.length;
       if (candidates.length > imageLimit)
         pictureHint.textContent = "До 10 картинок за раз. Чтобы заменить картинку, сними галочку. Для следующей отправки открой окно снова.";
