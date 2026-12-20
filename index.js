@@ -500,6 +500,42 @@
     );
   }
   const imageLimit = 10;
+  // Telegram parses caption HTML itself. This avoids client differences when
+  // rendering blockquote entity offsets at the end of a photo caption.
+  function captionHtml({ text, entities = [] }) {
+    const escape = (value) => value.replace(/&/g, "&amp;").replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+    const tags = {
+      bold: ["<b>", "</b>"], italic: ["<i>", "</i>"],
+      underline: ["<u>", "</u>"], strikethrough: ["<s>", "</s>"],
+      spoiler: ["<tg-spoiler>", "</tg-spoiler>"],
+      code: ["<code>", "</code>"], pre: ["<pre>", "</pre>"],
+      blockquote: ["<blockquote>", "</blockquote>"],
+      expandable_blockquote: ["<blockquote expandable>", "</blockquote>"],
+    };
+    const valid = entities.filter((e) => e.length > 0 && e.offset >= 0 &&
+      e.offset + e.length <= text.length && (tags[e.type] ||
+      (e.type === "text_link" && safeLink(e.url))));
+    const points = [...new Set([0, text.length, ...valid.flatMap((e) =>
+      [e.offset, e.offset + e.length])])].sort((a, b) => a - b);
+    let html = "", open = [];
+    const tag = (e) => e.type === "text_link"
+      ? ['<a href="' + escape(safeLink(e.url)) + '">', "</a>"] : tags[e.type];
+    for (let i = 0; i < points.length - 1; i++) {
+      const start = points[i], end = points[i + 1];
+      const active = valid.filter((e) => e.offset <= start &&
+        e.offset + e.length >= end).sort((a, b) =>
+        a.offset - b.offset || b.length - a.length);
+      let same = 0;
+      while (same < open.length && open[same] === active[same]) same++;
+      for (let j = open.length - 1; j >= same; j--) html += tag(open[j])[1];
+      for (let j = same; j < active.length; j++) html += tag(active[j])[0];
+      html += escape(text.slice(start, end));
+      open = active;
+    }
+    for (let i = open.length - 1; i >= 0; i--) html += tag(open[i])[1];
+    return html;
+  }
   async function sendTo(chat, topic, payload, images = []) {
     const s = session;
     if (
@@ -518,12 +554,12 @@
       form.append("chat_id", chat);
       if (isForum(chat)) form.append("message_thread_id", topic);
       images.forEach((blob, i) => form.append("photo" + i, blob, "image" + i + (blob.type === "image/png" ? ".png" : blob.type === "image/webp" ? ".webp" : ".jpg")));
-      const caption = payload ? {caption: payload.text, caption_entities: payload.entities || []} : {};
+      const caption = payload ? {caption: captionHtml(payload), parse_mode: "HTML"} : {};
       if (images.length === 1) {
         form.append("photo", "attach://photo0");
         if (payload) {
           form.append("caption", caption.caption);
-          form.append("caption_entities", JSON.stringify(caption.caption_entities));
+          form.append("parse_mode", "HTML");
         }
       } else form.append("media", JSON.stringify(images.map((_, i) => ({type: "photo", media: "attach://photo" + i, ...(i === 0 ? caption : {})}))));
       const response = await fetch("https://api.telegram.org/bot" + s.token + "/" + (images.length === 1 ? "sendPhoto" : "sendMediaGroup"), {
@@ -767,7 +803,7 @@
     root.id = "tm-settings";
     const toggle = el("div", "inline-drawer-toggle inline-drawer-header");
     toggle.append(
-      el("b", "", "🪻 Forget Me Not 🪻 · 0.20.6 alpha"),
+      el("b", "", "🪻 Forget Me Not 🪻 · 0.20.7 alpha"),
       el("div", "inline-drawer-icon fa-solid fa-circle-chevron-down down"),
     );
     const body = el("div", "inline-drawer-content");
@@ -1058,7 +1094,7 @@
             const format = address.startsWith("@") ? "@имя" :
               address.startsWith("-") ? "ID с минусом" : "числовой ID без минуса";
             const content = [
-              "Forget Me Not 0.20.6-alpha",
+              "Forget Me Not 0.20.7-alpha",
               "Этап: " + step,
               "Адрес: " + format,
               "Код Telegram: " + (error?.telegramCode ?? "нет"),
@@ -1377,11 +1413,13 @@
     // Block elements and contenteditable often contribute empty lines at the
     // edges of a selection. Telegram blockquote entities must start and end
     // on actual quote text, including when the quote is a photo caption.
-    while (parts.length && !parts[0].value.trim()) parts.shift();
-    while (parts.length && !parts.at(-1).value.trim()) parts.pop();
+    const edgeStart = /^[\s\u200b\u2060\ufeff]+/u;
+    const edgeEnd = /[\s\u200b\u2060\ufeff]+$/u;
+    while (parts.length && !parts[0].value.replace(edgeStart, "")) parts.shift();
+    while (parts.length && !parts.at(-1).value.replace(edgeEnd, "")) parts.pop();
     if (parts.length) {
-      parts[0].value = parts[0].value.trimStart();
-      parts.at(-1).value = parts.at(-1).value.trimEnd();
+      parts[0].value = parts[0].value.replace(edgeStart, "");
+      parts.at(-1).value = parts.at(-1).value.replace(edgeEnd, "");
     }
     return parts;
   }

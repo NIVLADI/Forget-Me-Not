@@ -90,13 +90,12 @@ with sync_playwright() as pw:
  press('Отправить в TG')
  loc('.tm-dialog[open]').wait_for(state='hidden')
  assert len(sent)==1 and sent[0]['method']=='sendMediaGroup'
- assert 'caption' in sent[0]['body'] and 'caption_entities' in sent[0]['body']
- assert 'blockquote' in sent[0]['body']
+ assert 'caption' in sent[0]['body'] and 'caption_entities' not in sent[0]['body']
  media=json.loads(re.search(r'name="media"\r\n\r\n([^\r]+)',sent[0]['body']).group(1))
  caption=media[0]['caption']
- quote=next(e for e in media[0]['caption_entities'] if e['type']=='blockquote')
- raw=caption.encode('utf-16-le')
- assert raw[quote['offset']*2:(quote['offset']+quote['length'])*2].decode('utf-16-le')=='Цитата 🪻 майки.'
+ assert media[0]['parse_mode']=='HTML'
+ assert '<blockquote><b>Цитата 🪻 майки.</b></blockquote>' in caption,caption
+ assert caption.startswith('<b>Wyatt</b>'),caption
  sent.clear()
  select()
  loc('.tm-pictures summary').click();checks.nth(1).check()
@@ -197,6 +196,16 @@ with sync_playwright() as pw:
  assert loc('.tm-picture').count()==before-1
  assert loc('.tm-pictures summary').inner_text().endswith('/ '+str(before-1))
  press('Отмена')
+ sent.clear()
+ select()
+ loc('.tm-pictures summary').click();loc('.tm-picture input').first.check()
+ loc('.tm-editor').fill('\u200b\n\n"Лисом — это еще комплимент, обычно меня здесь либо раздолбаем величают, либо местным дипломатом."\n\n')
+ press('Отправить в TG')
+ loc('.tm-dialog[open]').wait_for(state='hidden')
+ assert len(sent)==1 and sent[0]['method']=='sendPhoto'
+ assert 'name="parse_mode"\r\n\r\nHTML' in sent[0]['body']
+ assert '<blockquote><b>&quot;Лисом — это еще комплимент, обычно меня здесь либо раздолбаем величают, либо местным дипломатом.&quot;</b></blockquote>' in sent[0]['body'],sent[0]['body'][:1200]
+ sent.clear()
  assert not errors,errors
  print('PASS: caption album, pictures only, preview, text restore, caption limit, separate, fast text only')
  b.close()
