@@ -15,7 +15,9 @@ with sync_playwright() as pw:
  def mock(route):
   req=route.request
   if '/themes/' in req.url:
-   return route.fulfill(path='themes/'+req.url.split('/')[-1],content_type='image/svg+xml')
+   return route.fulfill(path='themes/'+('mini/' if '/themes/mini/' in req.url else '')+req.url.split('/')[-1],content_type='image/svg+xml')
+  if '/fonts/' in req.url:
+   return route.fulfill(path='fonts/'+req.url.split('/')[-1],content_type='font/otf')
   if req.url in ("http://localhost:8000/", "http://vps.test/"):
    return route.fulfill(content_type="text/html",body=html)
   assert req.url.startswith('https://api.telegram.org/bot123:FAKE_TEST/')

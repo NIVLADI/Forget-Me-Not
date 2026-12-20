@@ -75,7 +75,10 @@
     const picker = el("select", "text_pole tm-theme");
     for (const [key, name] of themes) picker.add(new Option(name, key));
     picker.value = themeName();
-    picker.onchange = () => save({ theme: picker.value });
+    picker.onchange = () => {
+      save({ theme: picker.value });
+      document.querySelectorAll(".tm-save,.tm-image-action").forEach(button => button.dataset.theme = picker.value);
+    };
     const volume = el("div", "tm-volume");
     const slider = el("input");
     slider.type = "range";
@@ -2098,6 +2101,8 @@
     openMoment(saved, fast);
   }
   flower.className = "tm-save";
+  flower.dataset.theme = themeName();
+  flower.textContent = "";
   flower.title = "Открыть цитату · Удерживай 1 с для быстрой отправки";
   flower.setAttribute("aria-label", flower.title);
   button.append(flower);
@@ -2161,6 +2166,8 @@
     openMoment({a, m, r, initialImage: img.currentSrc || img.src});
   });
   imageAction.className = "tm-image-action";
+  imageAction.dataset.theme = themeName();
+  imageAction.textContent = "";
   imageAction.title = "Отправить картинку в TG";
   imageAction.setAttribute("aria-label", imageAction.title);
   imageAction.hidden = true;
