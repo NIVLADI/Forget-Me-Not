@@ -119,6 +119,11 @@ with sync_playwright() as pw:
   return [(e['type'],raw[e['offset']*2:(e['offset']+e['length'])*2].decode('utf-16-le')) for e in d['entities']]
  assert spans(d)[2:]==[('blockquote','А🪻Б'),('bold','А🪻'),('bold','Б'),('italic','Б'),('bold','Заметка')],spans(d)
  assert d['chat_id']=='-10001'
+ select()
+ loc('.tm-editor').fill('\n\nЦитата 🪻 майки.\n\n')
+ d=send()
+ assert ('blockquote','Цитата 🪻 майки.') in spans(d),spans(d)
+ assert '\n\n\nЦитата' not in d['text'] and 'майки.\n\n\n' not in d['text'],d
  press('＋ Создать')
  loc('input[placeholder="Мои истории"]').fill('Second')
  loc('input[placeholder^="-100…"]').fill('-10002')
@@ -505,6 +510,7 @@ with sync_playwright() as pw:
  assert not loc(settings+' .tm-account').is_visible()
  assert not loc(settings+' .tm-connection').is_visible()
  assert loc('#tm-settings .tm-connection').count()==0
+ assert loc(settings+' .tm-format').evaluate("e=>getComputedStyle(e).borderTopStyle==='solid' && getComputedStyle(e).borderTopWidth==='1px'")
  loc(settings+' .tm-appearance summary').click()
  loc(settings+' .tm-theme').select_option('iris')
  loc(settings+' .tm-format summary').click()

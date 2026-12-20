@@ -1183,18 +1183,20 @@ dialog.tm-dialog.tm-fast .tm-status {
   padding: 14px;
   margin: 12px 0;
 }
-.tm-settings :is(.tm-appearance, .tm-behavior) {
+.tm-settings :is(.tm-appearance, .tm-behavior, .tm-format.tm-options) {
   border: 1px solid var(--SmartThemeBorderColor, #78658d);
   border-radius: 12px;
   padding: 14px;
   margin: 12px 0;
 }
-.tm-settings :is(.tm-appearance, .tm-behavior) > summary {
+.tm-settings :is(.tm-appearance, .tm-behavior, .tm-format.tm-options) > summary {
   cursor: pointer;
   font-weight: 600;
   line-height: 1.55;
+  padding: 0;
+  color: inherit;
 }
-.tm-settings :is(.tm-appearance, .tm-behavior)[open] > summary {
+.tm-settings :is(.tm-appearance, .tm-behavior, .tm-format.tm-options)[open] > summary {
   margin-bottom: 12px;
 }
 .tm-settings .tm-reset-all {

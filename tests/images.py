@@ -1,6 +1,6 @@
 """Offline UI regression test. Run with Python, Playwright and Chromium."""
 from playwright.sync_api import sync_playwright
-import shutil,time,base64
+import shutil,time,base64,json,re
 reject=[]
 updates=[]
 html="""<meta charset=utf-8><div id=extensions_settings2></div>
@@ -86,11 +86,17 @@ with sync_playwright() as pw:
  assert loc('.tm-attachment-preview img').count()==2
  assert loc('.tm-attachment-preview img').nth(0).get_attribute('src').endswith('image1.png')
  assert loc('.tm-format .tm-muted').count()>0
+ loc('.tm-editor').fill('\n\nЦитата 🪻 майки.\n\n')
  press('Отправить в TG')
  loc('.tm-dialog[open]').wait_for(state='hidden')
  assert len(sent)==1 and sent[0]['method']=='sendMediaGroup'
  assert 'caption' in sent[0]['body'] and 'caption_entities' in sent[0]['body']
  assert 'blockquote' in sent[0]['body']
+ media=json.loads(re.search(r'name="media"\r\n\r\n([^\r]+)',sent[0]['body']).group(1))
+ caption=media[0]['caption']
+ quote=next(e for e in media[0]['caption_entities'] if e['type']=='blockquote')
+ raw=caption.encode('utf-16-le')
+ assert raw[quote['offset']*2:(quote['offset']+quote['length'])*2].decode('utf-16-le')=='Цитата 🪻 майки.'
  sent.clear()
  select()
  loc('.tm-pictures summary').click();checks.nth(1).check()
