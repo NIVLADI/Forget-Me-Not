@@ -1094,3 +1094,23 @@ dialog.tm-dialog.tm-fast .tm-status {
   --tm-accent: #ffad96;
 }
 .tm-dialog[data-theme="poppy"] .tm-modes button.tm-action[aria-pressed=true] {background:#ae382c !important;}
+
+/* Botanical artwork approved for the visual test build. */
+.tm-dialog[data-theme="forgetmenot"] {--tm-bg:#101e38;--tm-accent:#bfd2ff;}
+.tm-dialog[data-theme="forgetmenot"] .tm-modes button.tm-action[aria-pressed=true] {background:#527db5 !important;}
+.tm-dialog[data-theme="forgetmenot"] .tm-header::before,.tm-dialog[data-theme="forgetmenot"] .tm-header::after {width:36%;height:100%;background-position:left top;}
+.tm-dialog[data-theme="poppy"] {--tm-bg:#28191d;--tm-accent:#dfb59d;}
+.tm-dialog[data-theme="poppy"] .tm-modes button.tm-action[aria-pressed=true] {background:#9b3336 !important;}
+.tm-dialog[data-theme="poppy"] .tm-header::before,.tm-dialog[data-theme="poppy"] .tm-header::after {width:36%;height:100%;background-position:left top;}
+.tm-dialog[data-theme="lycoris"] {--tm-bg:#2e111a;--tm-accent:#f1a6a6;}
+.tm-dialog[data-theme="lycoris"] .tm-modes button.tm-action[aria-pressed=true] {background:#a93448 !important;}
+.tm-dialog[data-theme="lycoris"] .tm-header::before,.tm-dialog[data-theme="lycoris"] .tm-header::after {width:36%;height:100%;background-position:left top;}
+.tm-dialog[data-theme="sakura"] {--tm-bg:#301d29;--tm-accent:#edb3cb;}
+.tm-dialog[data-theme="sakura"] .tm-modes button.tm-action[aria-pressed=true] {background:#b45378 !important;}
+.tm-dialog[data-theme="sakura"] .tm-header::before,.tm-dialog[data-theme="sakura"] .tm-header::after {width:36%;height:100%;background-position:left top;}
+.tm-dialog[data-theme="dandelion"] {--tm-bg:#14291f;--tm-accent:#ecdc9f;}
+.tm-dialog[data-theme="dandelion"] .tm-modes button.tm-action[aria-pressed=true] {background:#af8610 !important;}
+.tm-dialog[data-theme="dandelion"] .tm-header::before,.tm-dialog[data-theme="dandelion"] .tm-header::after {width:36%;height:100%;background-position:left top;}
+.tm-dialog[data-theme="lily"] {--tm-bg:#181c30;--tm-accent:#c1c6ed;}
+.tm-dialog[data-theme="lily"] .tm-modes button.tm-action[aria-pressed=true] {background:#747eb6 !important;}
+.tm-dialog[data-theme="lily"] .tm-header::before,.tm-dialog[data-theme="lily"] .tm-header::after {width:36%;height:100%;background-position:left top;}
