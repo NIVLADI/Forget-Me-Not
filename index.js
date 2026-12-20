@@ -55,24 +55,30 @@
     return l;
   }
   const themes = new Map([
-    ["standard", "🎨 Стандартная"],
+    ["forgetmenot", "🩵 Не забывай меня"],
     ["lilac", "🪻 Сиреневый сад"],
-    ["forest", "🍄 Зачарованный лес"],
-    ["iris", "🦋 Полуночный вальс"],
-    ["dandelion", "🌻 Солнечный шёпот"],
-    ["lycoris", "💔 Багровая разлука"],
+    ["iris", "♠️ Ирисовый пасьянс"],
+    ["poppy", "❤️ Маковая колыбель"],
+    ["lycoris", "💔 Багровый вальс"],
     ["sakura", "🌸 Весеннее признание"],
+    ["dandelion", "🌻 Солнечный шёпот"],
+    ["lily", "🌺 Лунные лилии"],
   ]);
   const themeName = () =>
+    ["diary", "standard"].includes(prefs().theme) ? "poppy" :
     prefs().theme === "peony" ? "sakura" :
     prefs().theme === "moon" ? "lilac" :
-    themes.has(prefs().theme) ? prefs().theme : "standard";
+    prefs().theme === "forest" ? "lily" :
+    themes.has(prefs().theme) ? prefs().theme : "forgetmenot";
   function appearance() {
     const section = el("div", "tm-appearance");
     const picker = el("select", "text_pole tm-theme");
     for (const [key, name] of themes) picker.add(new Option(name, key));
     picker.value = themeName();
-    picker.onchange = () => save({ theme: picker.value });
+    picker.onchange = () => {
+      save({ theme: picker.value });
+      document.querySelectorAll(".tm-save,.tm-image-action").forEach(button => button.dataset.theme = picker.value);
+    };
     const volume = el("div", "tm-volume");
     const slider = el("input");
     slider.type = "range";
@@ -161,6 +167,14 @@
     group.append(el("b", "", "Оформление цитаты"));
     const behavior = el("div", "tm-options tm-behavior");
     behavior.append(el("b", "", "Настройки расширения"));
+    if (!local) behavior.append(check(
+      "Показывать значок на картинках",
+      prefs().showImageButton !== false,
+      (showImageButton) => {
+        save({ showImageButton });
+        if (!showImageButton) imageAction.hidden = true;
+      },
+    ));
     if (!local) behavior.append(check(
       "Давать 3 секунды на отмену быстрой отправки",
       prefs().quickDelay !== false,
@@ -480,6 +494,7 @@
       start,
     );
   }
+  const imageLimit = 10;
   async function sendTo(chat, topic, payload, images = []) {
     const s = session;
     if (
@@ -492,6 +507,7 @@
         : !!topic)
     )
       throw Error();
+    if (images.length > imageLimit) throw Error("image");
     if (images.length) {
       const form = new FormData();
       form.append("chat_id", chat);
@@ -714,7 +730,7 @@
     root.id = "tm-settings";
     const toggle = el("div", "inline-drawer-toggle inline-drawer-header");
     toggle.append(
-      el("b", "", "🪻 NVLD-Memories 🪻 · 0.19.2 α"),
+      el("b", "", "🪻 NVLD-Memories 🪻 · 0.19.2 visual.8"),
       el("div", "inline-drawer-icon fa-solid fa-circle-chevron-down down"),
     );
     const body = el("div", "inline-drawer-content");
@@ -853,7 +869,7 @@
           (n) => !n.disabled,
         );
         nodes.forEach((n) => (n.disabled = true));
-        status.textContent = "Подождите…";
+        status.replaceChildren(el("span", "", "Подождите"), el("span", "tm-loading-dots", "..."));
         try {
           await fn();
         } catch {
@@ -985,7 +1001,7 @@
             const format = address.startsWith("@") ? "@имя" :
               address.startsWith("-") ? "ID с минусом" : "числовой ID без минуса";
             const content = [
-              "NVLD-Memories 0.19.2-alpha",
+              "NVLD-Memories 0.19.2-visual.8",
               "Этап: " + step,
               "Адрес: " + format,
               "Код Telegram: " + (error?.telegramCode ?? "нет"),
@@ -1217,8 +1233,11 @@
               return;
             }
             await sendTo(selected, list.value, {
-              text: "🪻 NVLD-Memories 🪻 · проверка связи",
-              entities: [],
+              text: "🪻 Forget Me Not 🪻\nSome moments deserve forever\n• проверка связи •",
+              entities: [
+                {type: "bold", offset: 3, length: 13},
+                {type: "italic", offset: 20, length: 28},
+              ],
             });
             status.textContent = "Тест отправлен";
           }),
@@ -2082,6 +2101,8 @@
     openMoment(saved, fast);
   }
   flower.className = "tm-save";
+  flower.dataset.theme = themeName();
+  flower.textContent = "";
   flower.title = "Открыть цитату · Удерживай 1 с для быстрой отправки";
   flower.setAttribute("aria-label", flower.title);
   button.append(flower);
@@ -2132,6 +2153,59 @@
     window.getSelection()?.removeAllRanges();
     dialog.replaceChildren();
   };
+  // Image toolbar appears where SillyTavern shows image actions.
+  const imageAction = action("🪻", () => {
+    const img = hoveredImage;
+    if (!img || !img.isConnected || dialog.open) return;
+    const a = img.closest("#chat .mes_text");
+    const m = a?.closest(".mes");
+    if (!a || !m) return;
+    const r = document.createRange();
+    r.selectNode(img);
+    imageAction.hidden = true;
+    openMoment({a, m, r, initialImage: img.currentSrc || img.src});
+  });
+  imageAction.className = "tm-image-action";
+  imageAction.dataset.theme = themeName();
+  imageAction.textContent = "";
+  imageAction.title = "Отправить картинку в TG";
+  imageAction.setAttribute("aria-label", imageAction.title);
+  imageAction.hidden = true;
+  document.body.append(imageAction);
+  let hoveredImage = null;
+  function placeImageAction(img) {
+    const rect = img.getBoundingClientRect();
+    const chat = document.querySelector("#chat")?.getBoundingClientRect();
+    if (!img.isConnected || rect.bottom < 0 || rect.top >= innerHeight ||
+        (chat && (rect.top < chat.top || rect.top + 48 > chat.bottom)) ||
+        rect.right < 50 || rect.left >= innerWidth) {
+      imageAction.hidden = true;
+      return;
+    }
+    imageAction.style.top = rect.top + 8 + "px";
+    imageAction.style.left = Math.min(innerWidth - 54, rect.right - 50) + "px";
+  }
+  document.addEventListener("pointerover", e => {
+    if (prefs().showImageButton === false || dialog.open) return;
+    const img = e.target.closest?.("#chat .mes_text img");
+    if (!img) return;
+    hoveredImage = img;
+    imageAction.hidden = false;
+    placeImageAction(img);
+  });
+  document.addEventListener("pointermove", e => {
+    if (prefs().showImageButton === false || !hoveredImage || dialog.open) return;
+    const rect = hoveredImage.getBoundingClientRect();
+    const inside = e.clientX >= rect.left && e.clientX <= rect.right &&
+      e.clientY >= rect.top && e.clientY <= rect.bottom;
+    if (inside || e.target === imageAction) {
+      imageAction.hidden = false;
+      placeImageAction(hoveredImage);
+    } else imageAction.hidden = true;
+  });
+  document.addEventListener("scroll", () => {
+    if (!imageAction.hidden && hoveredImage) placeImageAction(hoveredImage);
+  }, true);
   function hideFlower() {
     clearHold();
     button.hidden = true;
@@ -2239,12 +2313,14 @@
     return { stories: { ...stories, [key]: { ...stories[key], ...changes } } };
   }
   const motifs = {
+    poppy: "M12 9C-2 -4 -3 15 6 16Q12 24 18 16C27 15 26 -4 12 9Z",
     lilac: "M16 2A10 10 0 1 0 22 17A10 10 0 0 1 16 2Z",
     sakura: "M12 22C9 19 1 14 1 8A6 6 0 0 1 12 5A6 6 0 0 1 23 8C23 14 15 19 12 22Z",
     lycoris: "M11 4Q5 0 2 5Q-2 11 11 21L9 14L12 11L8 9ZM14 4Q20 0 22 5Q26 11 13 21L12 15L16 10L11 8Z",
     dandelion: "M12 1L15 8L23 9L17 14L19 22L12 18L5 22L7 14L1 9L9 8Z",
     iris: "M11 11Q1 -3 1 6Q1 12 6 13Q1 17 6 21Q10 22 11 15ZM13 11Q23 -3 23 6Q23 12 18 13Q23 17 18 21Q14 22 13 15ZM11 9H13V18H11Z",
-    forest: "M2 13Q0 13 1 10Q12 -7 23 10Q24 13 22 13ZM9 15H15L17 21Q12 24 7 21ZM6 10a1.4 1.4 0 1 0 2.8 0a1.4 1.4 0 1 0 -2.8 0M11 6a1.5 1.5 0 1 0 3 0a1.5 1.5 0 1 0 -3 0M16 10a1 1 0 1 0 2 0a1 1 0 1 0 -2 0",
+    lily: "M12 12Q2 -2 1 8Q1 14 9 14Q2 22 9 23Q12 24 12 16Q12 24 15 23Q22 22 15 14Q23 14 23 8Q22 -2 12 12Z",
+    forgetmenot: "M12 4Q8 0 5 4Q2 7 8 11Q1 11 2 17Q4 21 10 16Q9 23 14 22Q19 21 15 15Q22 19 23 13Q23 9 16 11Q22 6 18 3Q15 1 12 4Z",
   };
   // Compact non-cryptographic fingerprint for the last 10 confirmed quotes.
   function quoteFingerprint(story, destination, topic, editor) {
@@ -2275,7 +2351,7 @@
     if (!/^image\/(jpeg|png|webp)$/.test(blob.type) || blob.size > 10 * 1024 * 1024) throw Error("image");
     return blob;
   }
-  async function openMoment({ a, m, r }, fast = false) {
+  async function openMoment({ a, m, r, initialImage }, fast = false) {
     if (!a.isConnected) return;
     const context = ctx();
     const story = storyKey(context);
@@ -2345,48 +2421,108 @@
     }
     const profile = storyProfiles(story ? route()?.chat : quoteProfile());
     const selectedImages = [];
+    const sentImageKey = story ? story + ":" + id : null;
+    const confirmedImages = new Set(sentImageKey ? prefs().sentImages?.[sentImageKey] || [] : []);
+    const imageFingerprint = (url) => {
+      let hash = 2166136261;
+      for (let i = 0; i < url.length; i++) hash = Math.imul(hash ^ url.charCodeAt(i), 16777619);
+      return (hash >>> 0).toString(36);
+    };
     const imageMode = el("select", "text_pole tm-image-mode");
     imageMode.add(new Option("Картинки с цитатой", "together"));
     imageMode.add(new Option("Картинки и цитата отдельно", "separate"));
-    imageMode.add(new Option("Только картинки", "only"));
+    let picturesOnly = false, previousOpen = false;
+    const modes = el("div", "tm-modes");
+    modes.setAttribute("role", "group");
+    modes.setAttribute("aria-label", "Что отправить");
+    const quoteButton = action("Цитата", () => switchMode(false));
+    const imageButton = action("Картинка", () => switchMode(true));
+    modes.append(quoteButton, imageButton);
+    function switchMode(next) {
+      if (busy || sent || imagesDelivered || delivered || next === picturesOnly) return;
+      if (next) previousOpen = pictures.open;
+      picturesOnly = next;
+      pictures.open = next || previousOpen;
+      attempted = false;
+      refresh();
+      scroll.scrollTop = 0;
+    }
+    const modeField = field("Способ отправки", imageMode);
     imageMode.onchange = () => refresh();
-    const onlyImages = () => !fast && imageMode.value === "only";
-    const withCaption = () => !fast && selectedImages.length > 0 && imageMode.value === "together";
+    const onlyImages = () => picturesOnly;
+    const withCaption = () => !fast && !picturesOnly && selectedImages.length > 0 && imageMode.value === "together";
+    const ownCaption = el("textarea", "text_pole tm-own-caption");
+    ownCaption.rows = 2;
+    ownCaption.maxLength = 1024;
+    ownCaption.placeholder = "Подпись к картинкам · необязательно";
+    const ownCaptionField = field("Твой комментарий", ownCaption);
     const captionWarning = el("p", "tm-muted");
-    let imagesDelivered = false, imageOffset = 0;
+    let imagesDelivered = false;
     const pictures = el("details", "tm-pictures");
     const picturesTitle = el("summary", "", "Картинки");
     const pictureHint = el("p", "tm-muted", "Выбери до 10 картинок. Номера показывают порядок отправки. Выбери способ отправки ниже. Быстрая отправка — только текст.");
     const pictureGrid = el("div", "tm-picture-grid");
     const candidates = fast ? [] : messageImages(a);
     const cards = [];
-    const selectAll = action("Выбрать все картинки", () => {
-      selectedImages.splice(0, selectedImages.length, ...candidates);
-      cards.forEach((c, i) => { c.checkbox.checked = true; c.number.textContent = String(i + 1); });
-      picturesTitle.textContent = "Картинки · выбрано " + selectedImages.length;
+    const selectAll = action(candidates.length > imageLimit ? "Выбрать первые 10 картинок" : "Выбрать все картинки", () => {
+      selectedImages.splice(0, selectedImages.length, ...candidates.slice(0, imageLimit));
+      cards.forEach((c) => {
+        const i = selectedImages.indexOf(c.url);
+        c.checkbox.checked = i >= 0;
+        c.number.textContent = i >= 0 ? String(i + 1) : "";
+      });
       refresh();
     });
-    imageMode.onchange = () => { selectAll.hidden = !onlyImages(); refresh(); };
-    selectAll.hidden = true;
-    pictures.append(picturesTitle, pictureHint, field("Способ отправки", imageMode), selectAll, captionWarning, pictureGrid);
+    const clearSelection = action("Снять выделение", () => {
+      selectedImages.length = 0;
+      for (const {checkbox, number} of cards) {
+        checkbox.checked = false;
+        number.textContent = "";
+      }
+      refresh();
+    });
+    const pictureActions = el("div", "tm-picture-actions");
+    pictureActions.append(selectAll, clearSelection);
+    pictures.append(picturesTitle, pictureHint, modeField, pictureActions, captionWarning, pictureGrid);
     for (const url of candidates) {
       const card = el("label", "tm-picture");
       const checkbox = el("input"); checkbox.type = "checkbox";
       const image = el("img"); image.src = url; image.alt = "Картинка из сообщения"; image.loading = "lazy"; image.referrerPolicy = "no-referrer";
       const number = el("span", "tm-picture-number");
-      card.append(image, checkbox, number);
+      const sentMark = el("span", "tm-picture-sent", "✓ Отправлено");
+      sentMark.hidden = !confirmedImages.has(imageFingerprint(url));
+      card.append(image, checkbox, number, sentMark);
       cards.push({checkbox, number, url});
+      image.onerror = () => {
+        const index = candidates.indexOf(url);
+        if (index >= 0) candidates.splice(index, 1);
+        const selected = selectedImages.indexOf(url);
+        if (selected >= 0) selectedImages.splice(selected, 1);
+        const cardIndex = cards.findIndex(item => item.url === url);
+        if (cardIndex >= 0) cards.splice(cardIndex, 1);
+        card.remove();
+        for (const item of cards) {
+          item.number.textContent = selectedImages.includes(item.url)
+            ? String(selectedImages.indexOf(item.url) + 1) : "";
+        }
+        refresh();
+      };
       checkbox.onchange = () => {
         const i = selectedImages.indexOf(url);
         if (checkbox.checked && i < 0) {
-          if (selectedImages.length === 10 && !onlyImages()) { checkbox.checked = false; pictureHint.textContent = "Можно выбрать не больше 10 картинок."; return; }
+          if (selectedImages.length >= imageLimit) { checkbox.checked = false; pictureHint.textContent = "Можно выбрать не больше 10 картинок."; return; }
           selectedImages.push(url);
         } else if (!checkbox.checked && i >= 0) selectedImages.splice(i, 1);
         for (const c of cards) c.number.textContent = selectedImages.includes(c.url) ? String(selectedImages.indexOf(c.url) + 1) : "";
-        picturesTitle.textContent = "Картинки · выбрано " + selectedImages.length;
         refresh();
       };
       pictureGrid.append(card);
+    }
+    if (initialImage && candidates.includes(initialImage)) {
+      const index = candidates.indexOf(initialImage);
+      cards[index].checkbox.checked = true;
+      cards[index].number.textContent = "1";
+      selectedImages.push(initialImage);
     }
     if (!candidates.length) pictureHint.textContent = fast ? "Быстрая отправка — только текст." : "В этом сообщении не найдено картинок.";
     const excerpt = render(extract(a, r)),
@@ -2449,7 +2585,7 @@
     function paintHeader() {
       const theme = themeName();
       dialog.dataset.theme = theme;
-      dialog.classList.toggle("tm-decor", theme !== "standard");
+      dialog.classList.add("tm-decor");
       header.replaceChildren();
       header.classList.toggle("tm-config-header", inSettings);
       if (inSettings) {
@@ -2483,6 +2619,7 @@
       updatedFlags.clear();
       inSettings = true;
       scroll.hidden = true;
+      footer.hidden = brandCredit.hidden = true;
       settingsPage.append(sharedSettings);
       dialog.append(settingsPage);
       settingsPage.scrollTop = 0;
@@ -2495,6 +2632,7 @@
       restoreSettings();
       settingsPage.remove();
       scroll.hidden = false;
+      footer.hidden = brandCredit.hidden = false;
       paintHeader();
       for (const key of updatedFlags) {
         opts[key] = prefs()[key];
@@ -2668,11 +2806,17 @@
           status.textContent = "Загружаем картинки…";
           const blobs = [];
           for (const url of selectedImages) blobs.push(await imageBlob(url));
-          for (let offset = imageOffset; offset < blobs.length; offset += 10) {
-            status.textContent = "Отправляем картинки " + (offset + 1) + "–" + Math.min(offset + 10, blobs.length) + "…";
-            await sendTo(chat, dest, offset === 0 && withCaption() ? batch[0] : null, blobs.slice(offset, offset + 10));
-            imagesDelivered = true;
-            imageOffset = offset + 10;
+          status.textContent = "Отправляем картинки…";
+          const imageCaption = onlyImages() && ownCaption.value.trim()
+            ? {text: ownCaption.value.trim(), entities: []}
+            : withCaption() ? batch[0] : null;
+          await sendTo(chat, dest, imageCaption, blobs);
+          imagesDelivered = true;
+          if (sentImageKey) {
+            for (const url of selectedImages) confirmedImages.add(imageFingerprint(url));
+            const previous = {...prefs().sentImages, [sentImageKey]: [...confirmedImages].slice(-100)};
+            const entries = Object.entries(previous).slice(-100);
+            save({sentImages: Object.fromEntries(entries)});
           }
         }
         while (!onlyImages() && !withCaption() && delivered < batch.length) {
@@ -2745,7 +2889,7 @@
     send.classList.add("tm-primary", "tm-send");
     const footer = el("footer", "tm-footer");
     footer.append(close, send);
-    const brandCredit = el("a", "tm-brand-credit", "by NVLD · Some moments deserve forever");
+    const brandCredit = el("a", "tm-brand-credit", "Some moments deserve forever · by NVLD");
     brandCredit.href = "https://t.me/nivladish";
     brandCredit.target = "_blank";
     brandCredit.rel = "noopener noreferrer";
@@ -2818,10 +2962,24 @@
               : "Отправить в TG";
       if (onlyImages() && !busy && !sent) send.textContent = "Отправить картинки в TG";
       const locked = busy || delivered > 0 || imagesDelivered;
+      quoteButton.disabled = imageButton.disabled = locked;
+      quoteButton.setAttribute("aria-pressed", String(!picturesOnly));
+      imageButton.setAttribute("aria-pressed", String(picturesOnly));
+      modeField.hidden = picturesOnly;
+      ownCaptionField.hidden = !picturesOnly;
+      if (candidates.length && candidates.length <= imageLimit)
+        pictureHint.textContent = picturesOnly ? "Выбери картинки в порядке отправки. Они уйдут без подписи." : "Выбери до 10 картинок в порядке отправки.";
       selectAll.disabled = locked;
-      cards.forEach(c => c.checkbox.disabled = locked);
+      clearSelection.disabled = locked || !selectedImages.length;
+      pictureActions.hidden = !candidates.length;
+      selectAll.hidden = !onlyImages();
+      picturesTitle.textContent = "Картинки · " + selectedImages.length + " / " + candidates.length;
+      if (candidates.length > imageLimit)
+        pictureHint.textContent = "До 10 картинок за раз. Чтобы заменить картинку, сними галочку. Для следующей отправки открой окно снова.";
       for (const control of scroll.querySelectorAll("input,textarea"))
         control.disabled = locked;
+      for (const {checkbox} of cards)
+        checkbox.disabled = locked || (!checkbox.checked && selectedImages.length >= imageLimit);
       if (editor.contentEditable !== String(!locked))
         editor.contentEditable = String(!locked);
       if (delivered && !sent) close.textContent = "Закрыть";
@@ -2844,7 +3002,7 @@
         else node.removeAttribute("aria-invalid");
       }
       if (!busy && !sent && ready && !delivered) {
-        const hint = !editor.textContent.trim()
+        const hint = picturesOnly && !selectedImages.length ? "Выбери хотя бы одну картинку." : !picturesOnly && !editor.textContent.trim()
           ? "Добавь текст цитаты."
           : isForum(profile.value) && !topic.value
             ? "Выбери тему Telegram для отправки."
@@ -2929,8 +3087,8 @@
     const formatBlock = options(opts, refresh);
     formatBlock.append(warning);
     scroll.append(
-      names, area, count, meter, wholeToggle, templateField,
-      formatBlock, pictures,
+      ...fast ? [] : [modes], names, area, count, meter, wholeToggle, templateField,
+      formatBlock, pictures, ownCaptionField,
       field("Профиль Telegram", profile),
       destinationType,
       topicField,
@@ -2940,9 +3098,8 @@
       signatureField,
       preview,
       status,
-      footer,
-      brandCredit,
     );
+    dialog.append(footer, brandCredit);
     hideFlower();
 
     function choose() {
@@ -2982,6 +3139,7 @@
     }
     profile.onchange = choose;
     choose();
+    if (initialImage) switchMode(true);
     const target = route();
     if (!fast || send.getAttribute("aria-disabled") === "true" || !target || target.chat !== profile.value ||
         target.topic !== topic.value || remembered.template !== template.value) {

@@ -15,7 +15,9 @@ with sync_playwright() as pw:
  def mock(route):
   req=route.request
   if '/themes/' in req.url:
-   return route.fulfill(path='themes/'+req.url.split('/')[-1],content_type='image/svg+xml')
+   return route.fulfill(path='themes/'+('mini/' if '/themes/mini/' in req.url else '')+req.url.split('/')[-1],content_type='image/svg+xml')
+  if '/fonts/' in req.url:
+   return route.fulfill(path='fonts/'+req.url.split('/')[-1],content_type='font/otf')
   if req.url in ("http://localhost:8000/", "http://vps.test/"):
    return route.fulfill(content_type="text/html",body=html)
   if req.url.startswith('http://vps.test/image'): return route.fulfill(body=base64.b64decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jRZkAAAAASUVORK5CYII='),content_type='image/png')
@@ -91,8 +93,21 @@ with sync_playwright() as pw:
  sent.clear()
  select()
  loc('.tm-pictures summary').click();checks.nth(1).check()
- loc('.tm-image-mode').select_option('only')
+ assert loc('.tm-picture-sent:not([hidden])').count()==2
+ note=loc('dialog textarea[placeholder="Твоя заметка…"]')
+ note.fill('Личная заметка')
+ setting('dialog','Постоянный комментарий')
+ loc('dialog .tm-signature').fill('#личное')
+ press('Картинка')
+ press('Цитата')
+ assert note.input_value()=='Личная заметка'
+ assert loc('dialog .tm-signature').input_value()=='#личное'
+ press('Картинка')
  assert not loc('.tm-names').is_visible()
+ assert not loc('.tm-image-mode').is_visible()
+ assert loc('dialog textarea:visible').count()==1
+ assert loc('.tm-own-caption').is_visible()
+ assert loc('.tm-picture-grid').is_visible()
  loc('.tm-preview summary').click()
  page.wait_for_timeout(200)
  assert loc('.tm-attachment-preview img').count()==1 and loc('.tm-bubble').count()==0
@@ -102,9 +117,9 @@ with sync_playwright() as pw:
  sent.clear()
  select()
  loc('.tm-pictures summary').click()
- loc('.tm-image-mode').select_option('only')
+ press('Картинка')
  assert loc('.tm-send').get_attribute('aria-disabled')=='true'
- loc('.tm-image-mode').select_option('together')
+ press('Цитата')
  assert loc('.tm-names').is_visible()
  checks.nth(0).check()
  loc('dialog [contenteditable=true]').fill('Длинная цитата '*120)
@@ -118,6 +133,63 @@ with sync_playwright() as pw:
  select(True)
  page.wait_for_timeout(4500)
  assert sent and all('method' not in x for x in sent)
+ page.evaluate("for(let i=4;i<=20;i++){const img=new Image();img.src='/image'+i+'.png';document.querySelector('.mes_text').append(img)}")
+ for start in [0,10]:
+  select()
+  press('Картинка')
+  assert loc('.tm-picture input:checked').count()==0
+  if start==0:
+   press('Выбрать первые 10 картинок')
+   assert checks.nth(10).is_disabled()
+   checks.nth(0).uncheck()
+   checks.nth(0).check()
+  else:
+   for i in range(10,20): checks.nth(i).check()
+  assert loc('.tm-pictures summary').inner_text()=='Картинки · 10 / 20'
+  assert loc('.tm-picture input:checked').count()==10
+  if start==0:
+   press('Снять выделение')
+   assert loc('.tm-picture input:checked').count()==0
+   press('Выбрать первые 10 картинок')
+   assert loc('.tm-picture input:checked').count()==10
+  sent.clear()
+  press('Отправить картинки в TG')
+  loc('dialog[open]').wait_for(state='hidden')
+  assert len(sent)==1 and sent[0]['body'].count('attach://photo')==10
+ sent.clear()
+ page.evaluate("document.querySelector('.mes_text').insertAdjacentHTML('beforeend', '<img src=/image21.png width=200 height=200>')")
+ page.add_style_tag(content='#chat {height:300px;overflow:auto} .mes_text {min-height:1200px}')
+ page.locator('.mes_text img').last.hover()
+ assert page.get_by_role('button',name='Отправить картинку в TG').is_visible()
+ page.evaluate('''() => {let img=document.querySelector('.mes_text img:last-child');let el=document.createElement('button');el.id='imaginy-overlay';el.textContent='Imaginy';el.style.cssText='position:fixed;z-index:200;left:'+img.getBoundingClientRect().left+'px;top:'+img.getBoundingClientRect().top+'px;width:50px;height:40px';document.body.append(el)}''')
+ loc('#imaginy-overlay').hover()
+ assert page.get_by_role('button',name='Отправить картинку в TG').is_visible()
+ loc('#imaginy-overlay').evaluate('e=>e.remove()')
+ page.evaluate("document.querySelector('#chat').scrollTop=99999")
+ page.wait_for_timeout(100)
+ assert not page.get_by_role('button',name='Отправить картинку в TG').is_visible()
+ page.evaluate("document.querySelector('#chat').scrollTop=0")
+ page.locator('.mes_text img').last.hover()
+ page.get_by_role('button',name='Отправить картинку в TG').click()
+ loc('dialog[open]').wait_for()
+ assert loc('.tm-modes button[aria-pressed=true]').inner_text()=='Картинка'
+ assert loc('.tm-picture input:checked').count()==1
+ assert not loc('.tm-names').is_visible()
+ loc('.tm-own-caption').fill('Моя подпись')
+ press('Отправить картинки в TG')
+ loc('dialog[open]').wait_for(state='hidden')
+ assert len(sent)==1 and sent[0]['method']=='sendPhoto'
+ assert 'Моя подпись' in sent[0]['body'] and 'А🪻Б' not in sent[0]['body']
+ select()
+ press('Картинка')
+ before=loc('.tm-picture').count()
+ loc('.tm-picture img').first.evaluate('e=>e.dispatchEvent(new Event("error"))')
+ press('Выбрать первые 10 картинок')
+ assert loc('.tm-picture-number').all_text_contents()[:10]==[str(i+1) for i in range(10)]
+ assert loc('.tm-picture input:checked').count()==10
+ assert loc('.tm-picture').count()==before-1
+ assert loc('.tm-pictures summary').inner_text().endswith('/ '+str(before-1))
+ press('Отмена')
  assert not errors,errors
  print('PASS: caption album, pictures only, preview, text restore, caption limit, separate, fast text only')
  b.close()
