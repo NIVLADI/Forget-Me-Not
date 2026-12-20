@@ -617,6 +617,9 @@ dialog.tm-dialog.tm-decor {
   overflow-wrap: anywhere;
   overscroll-behavior: contain;
 }
+.tm-dialog .tm-settings-page :is(.tm-account, .tm-connection) {
+  display: none !important;
+}
 .tm-dialog .tm-settings-page .tm-action {
   white-space: normal;
   max-width: 100%;

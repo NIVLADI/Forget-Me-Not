@@ -493,6 +493,7 @@ with sync_playwright() as pw:
  assert not errors,errors
  boot({'chat':'-10002','profiles':{'-10002':'Forest'},'groups':{'12@-10002':[{'id':'5','name':'A'},{'id':'9','name':'B'}]},'theme':'forest'})
  page.set_viewport_size({'width':320,'height':650})
+ connect()
  select()
  loc('.tm-editor').fill('Новая цитата')
  loc('dialog textarea[placeholder="Твоя заметка…"]').fill('Моя заметка')
@@ -501,9 +502,9 @@ with sync_playwright() as pw:
  settings='.tm-settings-page'
  assert loc(settings+' .tm-shared').count()==1
  assert loc(settings).evaluate('s=>s.scrollWidth<=s.clientWidth')
- loc(settings+' input[type=password]').fill('123:FAKE_TEST')
- press('Подключить / проверить')
- loc(settings+' .tm-badge').get_by_text('@ExampleBot',exact=False).wait_for()
+ assert not loc(settings+' .tm-account').is_visible()
+ assert not loc(settings+' .tm-connection').is_visible()
+ assert loc('#tm-settings .tm-connection').count()==0
  loc(settings+' .tm-appearance summary').click()
  loc(settings+' .tm-theme').select_option('iris')
  loc(settings+' .tm-format summary').click()
@@ -513,11 +514,8 @@ with sync_playwright() as pw:
  assert 'Liana' in loc('.tm-bubble').inner_text()
  topic.select_option('9')
  press('Настройки 🪻 NVLD-Memories 🪻')
- press('Изменить')
- loc(settings+' input[placeholder="Мои истории"]').fill('Moon')
- press('Сохранить профиль')
  page.keyboard.press('Escape')
- assert topic.input_value()=='9' and 'Moon' in profile.inner_text()
+ assert topic.input_value()=='9' and 'Forest' in profile.inner_text()
  assert loc('.tm-editor').inner_text()=='Новая цитата' and loc('dialog textarea[placeholder="Твоя заметка…"]').input_value()=='Моя заметка'
  press('Настройки 🪻 NVLD-Memories 🪻')
  loc('.tm-x').click()
@@ -525,6 +523,7 @@ with sync_playwright() as pw:
  result=send()
  assert result['message_thread_id']==9 and result['text'].endswith('Моя заметка')
  assert loc('#tm-settings .tm-theme').input_value()=='iris'
+ assert loc('#tm-settings .tm-connection').is_visible()
  assert not errors,errors
  # Switching the settings connection must not overwrite the last quote destination.
  boot({'chat':'-23','profiles':{'-23':'One','-10002':'Two'},'chatTypes':{'-23':'group','-10002':'forum'},'groups':{'12@-10002':[{'id':'9','name':'B'}]},'theme':'moon'})
