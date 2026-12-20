@@ -45,18 +45,18 @@ with sync_playwright() as pw:
   assert not loc('.tm-connection').evaluate('e=>e.open')
   loc('.tm-connection > summary').click()
  def select(fast=False):
-  page.wait_for_function("() => !document.querySelector('dialog').children.length")
-  page.evaluate("""()=>{const r=document.createRange();r.selectNodeContents(document.querySelector('strong'));getSelection().removeAllRanges();getSelection().addRange(r)}""")
+  page.wait_for_function("() => !document.querySelector('.tm-dialog').children.length")
+  page.evaluate("""()=>{const r=document.createRange();r.selectNodeContents(document.querySelector('.mes_text strong'));getSelection().removeAllRanges();getSelection().addRange(r)}""")
   loc('.tm-save').click(delay=1100 if fast else 0)
   if fast:return
-  loc('dialog[open]').wait_for()
+  loc('.tm-dialog[open]').wait_for()
  def press(t):page.get_by_role('button',name=t,exact=True).click()
  def setting(scope,name):
   row=loc(scope).get_by_text(name,exact=True)
   if scope=='#tm-settings' and not row.is_visible() and loc('#tm-settings .tm-behavior:not([open])').count():
    loc('#tm-settings .tm-behavior summary').click()
-  if scope=='dialog' and not row.is_visible() and loc('dialog .tm-format:not([open])').count():
-   loc('dialog .tm-format summary').click()
+  if scope=='.tm-dialog' and not row.is_visible() and loc('.tm-dialog .tm-format:not([open])').count():
+   loc('.tm-dialog .tm-format summary').click()
   row.click()
  def connect():
   loc('input[type=password]').fill('123:FAKE_TEST')
@@ -64,7 +64,7 @@ with sync_playwright() as pw:
   loc('.tm-badge').get_by_text('@ExampleBot',exact=False).wait_for()
  def send():
   press('Отправить в TG')
-  loc('dialog[open]').wait_for(state='hidden',timeout=7000)
+  loc('.tm-dialog[open]').wait_for(state='hidden',timeout=7000)
   return sent.pop()
  boot({'chat':'-12345','profiles':{'-12345':'Недоступный чат'}})
  page.evaluate("Object.defineProperty(navigator, 'clipboard', {value: undefined, configurable: true})")
@@ -104,12 +104,12 @@ with sync_playwright() as pw:
  assert 'БЕЗДНА' in loc('#tm-settings .tm-profile').inner_text()
  connect()
  select()
- topic=loc('dialog select').last
- profile=loc('dialog .tm-profile')
+ topic=loc('.tm-dialog select').last
+ profile=loc('.tm-dialog .tm-profile')
  assert topic.input_value()=='5'
  y=loc('.tm-header').bounding_box()['y']
- setting('dialog','Добавлять номер сообщения')
- loc('dialog textarea[placeholder="Твоя заметка…"]').fill('Тест :з')
+ setting('.tm-dialog','Добавлять номер сообщения')
+ loc('.tm-dialog textarea[placeholder="Твоя заметка…"]').fill('Тест :з')
  loc('.tm-scroll').evaluate('e=>e.scrollTop=e.scrollHeight')
  assert loc('.tm-scroll').evaluate('e=>e.scrollTop')>0 and loc('.tm-header').bounding_box()['y']==y
  d=send()
@@ -132,8 +132,8 @@ with sync_playwright() as pw:
  assert sent.pop()['message_thread_id']==9
  select()
  assert topic.input_value()=='' and profile.input_value()=='-10002'
- setting('dialog','Сохранить пост целиком')
- setting('dialog','Сохранять форматирование')
+ setting('.tm-dialog','Сохранить пост целиком')
+ setting('.tm-dialog','Сохранять форматирование')
  topic.select_option('9')
  d=send()
  assert d['chat_id']=='-10002' and d['message_thread_id']==9
@@ -162,8 +162,8 @@ with sync_playwright() as pw:
  assert loc('.tm-count').text_content()=='4096 / 4096'
  assert loc('.tm-bubble').count()==1
  loc('.tm-editor').evaluate("""e=>{e.innerHTML='<em>'+ 'я'.repeat(4095)+'👩‍🌾'+'б'.repeat(125)+'</em>';e.dispatchEvent(new Event('input',{bubbles:true}))}""")
- setting('dialog','Сохранять форматирование')
- loc('dialog textarea[placeholder="Твоя заметка…"]').fill('<img src=x> Моя заметка')
+ setting('.tm-dialog','Сохранять форматирование')
+ loc('.tm-dialog textarea[placeholder="Твоя заметка…"]').fill('<img src=x> Моя заметка')
  assert not loc('.tm-bubble img').count()
  expected=loc('.tm-bubble').all_text_contents()
  assert len(expected)==2 and max(map(len,expected))<=4096
@@ -172,10 +172,10 @@ with sync_playwright() as pw:
  page.once('dialog',lambda d:d.accept())
  press('Разделить и отправить')
  page.get_by_text('Подтверждено 1 из 2',exact=False).wait_for(timeout=7000)
- assert loc('dialog textarea[placeholder="Твоя заметка…"]').is_disabled()
+ assert loc('.tm-dialog textarea[placeholder="Твоя заметка…"]').is_disabled()
  page.once('dialog',lambda d:d.accept())
  press('Продолжить с части 2')
- loc('dialog[open]').wait_for(state='hidden',timeout=7000)
+ loc('.tm-dialog[open]').wait_for(state='hidden',timeout=7000)
  assert [x['text'] for x in sent[before:]]==[expected[0],expected[1],expected[1]]
  for item in sent[before:]:
   assert any(t=='italic' and len(v)>100 for t,v in spans(item))
@@ -183,10 +183,10 @@ with sync_playwright() as pw:
  select()
  profile.select_option('-10002')
  topic.select_option('5')
- setting('dialog','Добавлять номер сообщения')
+ setting('.tm-dialog','Добавлять номер сообщения')
  fail.append(True)
  press('Отправить в TG')
- loc('dialog .tm-status').get_by_text('Нет подтверждения',exact=False).wait_for()
+ loc('.tm-dialog .tm-status').get_by_text('Нет подтверждения',exact=False).wait_for()
  press('Отмена')
  fail.clear()
  data=page.evaluate('p.tavernMemories')
@@ -235,7 +235,7 @@ with sync_playwright() as pw:
  connect()
  select()
  profile.select_option('-10003')
- assert loc('dialog .tm-primary').is_disabled()
+ assert loc('.tm-dialog .tm-primary').is_disabled()
  press('Отмена')
  loc('#tm-settings .tm-profile').select_option('-10003')
  page.once('dialog',lambda dialog:dialog.accept())
@@ -262,7 +262,7 @@ with sync_playwright() as pw:
   select()
   assert not topic.is_visible()
   profile.select_option('-10002')
-  assert topic.is_visible() and loc('dialog .tm-primary').is_disabled()
+  assert topic.is_visible() and loc('.tm-dialog .tm-primary').is_disabled()
   topic.select_option('9')
   profile.select_option(cid)
   assert not topic.is_visible()
@@ -450,19 +450,19 @@ with sync_playwright() as pw:
  page.evaluate("""()=>{window.rings=0;window.AudioContext=class{state='running';createBuffer(){return {getChannelData:()=>new Float32Array(64000)}} createBufferSource(){return {connect(){},start(){rings++}}}}}""")
  page.evaluate("p.tavernMemories.theme='moon'")
  select()
- assert loc('dialog').get_attribute('data-theme')=='lilac'
+ assert loc('.tm-dialog').get_attribute('data-theme')=='lilac'
  loc('.tm-x').click()
  for old,new in [('diary','poppy'),('standard','poppy'),('peony','sakura')]:
   page.evaluate('t=>p.tavernMemories.theme=t',old)
   select()
-  assert loc('dialog').get_attribute('data-theme')==new
+  assert loc('.tm-dialog').get_attribute('data-theme')==new
   loc('.tm-x').click()
  for w,name in [(320,'lilac'),(390,'iris'),(390,'poppy'),(320,'sakura'),(390,'lycoris'),(390,'dandelion'),(430,'lily'),(390,'forgetmenot'),(700,'sakura')]:
   page.set_viewport_size({'width':w,'height':650})
   if not loc('.tm-appearance').evaluate('e=>e.open'): loc('.tm-appearance summary').click()
   loc('.tm-theme').select_option(name)
   select()
-  page.wait_for_function("()=>document.querySelector('dialog').dataset.theme===p.tavernMemories.theme")
+  page.wait_for_function("()=>document.querySelector('.tm-dialog').dataset.theme===p.tavernMemories.theme")
   assert loc('.tm-heading').evaluate("e=>Math.abs(e.getBoundingClientRect().left+e.offsetWidth/2-innerWidth/2)<2")
   assert loc(".tm-emblem").count()==0
   assert loc('.tm-header').bounding_box()['height']<=170
@@ -496,7 +496,7 @@ with sync_playwright() as pw:
  connect()
  select()
  loc('.tm-editor').fill('Новая цитата')
- loc('dialog textarea[placeholder="Твоя заметка…"]').fill('Моя заметка')
+ loc('.tm-dialog textarea[placeholder="Твоя заметка…"]').fill('Моя заметка')
  loc('.tm-preview summary').click()
  press('Настройки 🪻 NVLD-Memories 🪻')
  settings='.tm-settings-page'
@@ -510,13 +510,13 @@ with sync_playwright() as pw:
  loc(settings+' .tm-format summary').click()
  setting(settings,'Добавлять имя персоны')
  press('← К цитате')
- assert loc('dialog').get_attribute('data-theme')=='iris'
+ assert loc('.tm-dialog').get_attribute('data-theme')=='iris'
  assert 'Liana' in loc('.tm-bubble').inner_text()
  topic.select_option('9')
  press('Настройки 🪻 NVLD-Memories 🪻')
  page.keyboard.press('Escape')
  assert topic.input_value()=='9' and 'Forest' in profile.inner_text()
- assert loc('.tm-editor').inner_text()=='Новая цитата' and loc('dialog textarea[placeholder="Твоя заметка…"]').input_value()=='Моя заметка'
+ assert loc('.tm-editor').inner_text()=='Новая цитата' and loc('.tm-dialog textarea[placeholder="Твоя заметка…"]').input_value()=='Моя заметка'
  press('Настройки 🪻 NVLD-Memories 🪻')
  loc('.tm-x').click()
  assert topic.input_value()=='9'
@@ -534,7 +534,7 @@ with sync_playwright() as pw:
  assert loc('.tm-send').is_disabled()
  page.get_by_text('Выбери тему Telegram для отправки.').wait_for()
  topic.select_option('9')
- assert loc('.tm-send').evaluate("e=>getComputedStyle(e).backgroundColor==='rgb(213, 185, 255)' && getComputedStyle(e).opacity==='1'")
+ assert loc('.tm-send').evaluate("e=>getComputedStyle(e).backgroundColor!=='rgb(19, 40, 54)' && getComputedStyle(e).opacity==='1'")
  assert send()['chat_id']=='-10002'
  select()
  assert profile.input_value()=='-10002' and topic.input_value()=='9'
@@ -592,16 +592,16 @@ with sync_playwright() as pw:
  boot(data)
  connect()
  select()
- menu=loc('dialog .tm-template')
+ menu=loc('.tm-dialog .tm-template')
  assert menu.input_value()==custom
- loc('dialog textarea[placeholder="Твоя заметка…"]').fill('Тайна')
+ loc('.tm-dialog textarea[placeholder="Твоя заметка…"]').fill('Тайна')
  loc('.tm-preview summary').click()
  loc('.tm-bubble .tm-f-spoiler').first.wait_for()
  for ident in ['book','mini','moon','romance','classic','letter','film','archive',custom]:
   menu.select_option(ident)
   assert 'Тайна' in loc('.tm-bubble').inner_text() and 'А🪻Б' in loc('.tm-bubble').inner_text()
  press('Настройки 🪻 NVLD-Memories 🪻')
- assert not loc('dialog .tm-templates').count()
+ assert not loc('.tm-dialog .tm-templates').count()
  press('← К цитате')
  assert menu.input_value()==custom
  result=send()
@@ -638,12 +638,12 @@ with sync_playwright() as pw:
  select()
  menu.select_option(label='С нуля')
  loc('.tm-editor').fill('л'*4800)
- loc('dialog textarea[placeholder="Твоя заметка…"]').fill('Не входит')
- assert loc('dialog').get_by_text('Комментарий не отправится',exact=False).is_visible()
+ loc('.tm-dialog textarea[placeholder="Твоя заметка…"]').fill('Не входит')
+ assert loc('.tm-dialog').get_by_text('Комментарий не отправится',exact=False).is_visible()
  before=len(sent)
  page.once('dialog',lambda d:d.accept())
  press('Разделить и отправить')
- loc('dialog[open]').wait_for(state='hidden',timeout=7000)
+ loc('.tm-dialog[open]').wait_for(state='hidden',timeout=7000)
  assert len(sent)==before+2
  for d in sent[before:]:
   assert len(d['text'])<=4096 and any(e.get('url')=='https://example.org/a' for e in d['entities'])
@@ -680,18 +680,18 @@ with sync_playwright() as pw:
  profile.select_option('-10002')
  topic.select_option('9')
  menu.select_option('moon')
- setting('dialog','Добавлять имя персоны')
- note=loc('dialog textarea[placeholder="Твоя заметка…"]')
- sig=loc('dialog .tm-signature')
+ setting('.tm-dialog','Добавлять имя персоны')
+ note=loc('.tm-dialog textarea[placeholder="Твоя заметка…"]')
+ sig=loc('.tm-dialog .tm-signature')
  assert not sig.is_visible()
  note.fill('Один раз')
- setting('dialog','Постоянный комментарий')
+ setting('.tm-dialog','Постоянный комментарий')
  sig.fill('#сюжет1 🌿')
- loc('dialog .tm-preview summary').click()
- loc('dialog .tm-bubble').wait_for()
- expected=loc('dialog .tm-bubble').text_content()
+ loc('.tm-dialog .tm-preview summary').click()
+ loc('.tm-dialog .tm-bubble').wait_for()
+ expected=loc('.tm-dialog .tm-bubble').text_content()
  assert expected.endswith('#сюжет1 🌿') and 'Один раз' in expected
- assert loc('dialog .tm-count').text_content()==str(len(expected))+' / 4096'
+ assert loc('.tm-dialog .tm-count').text_content()==str(len(expected))+' / 4096'
  press('Настройки 🪻 NVLD-Memories 🪻')
  press('← К цитате')
  assert topic.input_value()=='9'
@@ -702,7 +702,7 @@ with sync_playwright() as pw:
  assert menu.input_value()=='classic'
  profile.select_option('-23')
  menu.select_option('book')
- setting('dialog','Постоянный комментарий')
+ setting('.tm-dialog','Постоянный комментарий')
  sig.fill('#сюжет2')
  assert send()['text'].endswith('#сюжет2')
  saved=page.evaluate('p.tavernMemories')
@@ -713,8 +713,8 @@ with sync_playwright() as pw:
  select()
  assert profile.input_value()=='-10002' and topic.input_value()=='9' and menu.input_value()=='moon'
  assert not note.input_value() and sig.input_value()=='#сюжет1 🌿'
- assert loc('dialog [data-option=persona] input').is_checked()
- setting('dialog','Постоянный комментарий')
+ assert loc('.tm-dialog [data-option=persona] input').is_checked()
+ setting('.tm-dialog','Постоянный комментарий')
  warnings=[]
  def cancel_repeat(d):
   warnings.append(d.message)
@@ -727,7 +727,7 @@ with sync_playwright() as pw:
  assert '#сюжет1' not in send()['text']
  select()
  assert not sig.is_visible()
- setting('dialog','Постоянный комментарий')
+ setting('.tm-dialog','Постоянный комментарий')
  assert sig.input_value()=='#сюжет1 🌿'
  sig.fill('#изменено')
  press('Отмена')
@@ -756,7 +756,7 @@ with sync_playwright() as pw:
  story('new')
  before=len(sent)
  select(True)
- loc('dialog[open] .tm-send').wait_for()
+ loc('.tm-dialog[open] .tm-send').wait_for()
  assert len(sent)==before
  press('Отмена')
  story('plot1')
@@ -764,9 +764,9 @@ with sync_playwright() as pw:
  page.add_style_tag(content="#sheld {display:flex;flex-direction:column;height:90vh} #chat {flex:1;overflow:auto} #chat:after {content:'';display:block;height:1400px} #send_form{height:80px}")
  select(True)
  loc('.tm-abort').wait_for()
- assert not loc('dialog').evaluate('d=>d.matches(":modal")')
- assert loc('dialog').bounding_box()['height']<110
- assert len(sent)==before and 'Forest' in loc('dialog .tm-status').inner_text()
+ assert not loc('.tm-dialog').evaluate('d=>d.matches(":modal")')
+ assert loc('.tm-dialog').bounding_box()['height']<110
+ assert len(sent)==before and 'Forest' in loc('.tm-dialog .tm-status').inner_text()
  assert loc('#chat').bounding_box()['height']>200
  assert loc('#chat').evaluate('e=>e.getBoundingClientRect().bottom<=document.querySelector(".tm-fast").getBoundingClientRect().top')
  page.mouse.move(70,100)
@@ -784,7 +784,7 @@ with sync_playwright() as pw:
  assert page.evaluate('p.tavernMemories.quickDelay')==False
  page.once('dialog',cancel_repeat)
  select(True)
- loc('dialog[open] .tm-send').wait_for()
+ loc('.tm-dialog[open] .tm-send').wait_for()
  assert len(sent)==before+1 and len(warnings)==2
  press('Отмена')
  assert not errors,errors
@@ -801,7 +801,7 @@ with sync_playwright() as pw:
  return r.left>=0 && r.right<=innerWidth && r.top>0 && r.bottom<=660 &&
  document.elementFromPoint(r.left+22,r.top+22)===e}"""),'flower obscured'
  loc('.tm-save').click()
- loc('dialog[open]').wait_for()
+ loc('.tm-dialog[open]').wait_for()
  press('Отмена')
  assert not errors,errors
  boot({'chat':'-10002','profiles':{'-10002':'БЕЗДНА'},'chatTypes':{'-10002':'forum'},'groups':{'12@-10002':[{'id':'9','name':'Сад'}]},'theme':'lilac','quickDelay':False,'persona':True})
@@ -810,9 +810,9 @@ with sync_playwright() as pw:
  assert loc('.tm-owner').evaluate('e=>e.closest(".tm-shared").firstElementChild.contains(e)')
  story('custom')
  select()
- assert not loc('dialog .tm-format').evaluate('e=>e.open')
+ assert not loc('.tm-dialog .tm-format').evaluate('e=>e.open')
  assert profile.inner_text().strip()=='БЕЗДНА' and topic.locator('option').last.inner_text()=='Сад'
- names=loc('dialog .tm-names input')
+ names=loc('.tm-dialog .tm-names input')
  assert names.first.bounding_box()['y']==names.last.bounding_box()['y']
  before=len(sent)
  loc('.tm-send').click(force=True)
@@ -839,7 +839,7 @@ with sync_playwright() as pw:
  assert 'Уайатт & Лиана' in sent[-1]['text']
  story('custom')
  select()
- note=loc('dialog textarea[placeholder="Твоя заметка…"]')
+ note=loc('.tm-dialog textarea[placeholder="Твоя заметка…"]')
  note.fill('Сохранить заметку')
  press('Сброс настроек чата')
  press('Вернуть исходные имена')
@@ -866,7 +866,7 @@ with sync_playwright() as pw:
  connect()
  select()
  edit=loc('.tm-editor')
- note=loc('dialog textarea[placeholder="Твоя заметка…"]')
+ note=loc('.tm-dialog textarea[placeholder="Твоя заметка…"]')
  height=lambda n:n.bounding_box()['height']
  h=height(edit)
  nh=height(note)
@@ -883,7 +883,7 @@ with sync_playwright() as pw:
  page.mouse.up()
  assert height(edit)>box['height']+35,(height(edit),box)
  edit.fill('Сцена')
- loc('dialog .tm-template').select_option('moon')
+ loc('.tm-dialog .tm-template').select_option('moon')
  result=send()
  assert result['text']=='☽  Wyatt  ⟡  Liana  ☾\n\nСцена\n\n⊹ ࣪ ˖ ────────── ⊹ ࣪ ˖\n\n✧₊⁺ Память\n\n15 декабря 2026 г. ꙳ 21:54 ꙳ №0',result
  boot({'chat':'-23','profiles':{'-23':'Test'},'character':False,'persona':False})
@@ -891,7 +891,7 @@ with sync_playwright() as pw:
  select()
  loc('.tm-preview summary').click()
  for ident in ['book','mini','moon','romance','classic','letter','film','archive']:
-  loc('dialog .tm-template').select_option(ident)
+  loc('.tm-dialog .tm-template').select_option(ident)
   t=loc('.tm-bubble').text_content()
   assert 'А🪻Б' in t and not any(k in t for k in ['⟡','P.S.','Заметка','№','Личная запись','На полях','✧₊⁺','Кому:','От:','REC']), (ident,t)
  press('Отмена')

@@ -49,16 +49,16 @@ with sync_playwright() as pw:
   assert not loc('.tm-connection').evaluate('e=>e.open')
   loc('.tm-connection > summary').click()
  def select(fast=False):
-  page.wait_for_function("() => !document.querySelector('dialog').children.length")
-  page.evaluate("""()=>{const r=document.createRange();r.selectNodeContents(document.querySelector('strong'));getSelection().removeAllRanges();getSelection().addRange(r)}""")
+  page.wait_for_function("() => !document.querySelector('.tm-dialog').children.length")
+  page.evaluate("""()=>{const r=document.createRange();r.selectNodeContents(document.querySelector('.mes_text strong'));getSelection().removeAllRanges();getSelection().addRange(r)}""")
   loc('.tm-save').click(delay=1100 if fast else 0)
   if fast:return
-  loc('dialog[open]').wait_for()
+  loc('.tm-dialog[open]').wait_for()
  def press(t):page.get_by_role('button',name=t,exact=True).click()
  def setting(scope,name):
   row=loc(scope).get_by_text(name,exact=True)
-  if scope=='dialog' and not row.is_visible() and loc('dialog .tm-format:not([open])').count():
-   loc('dialog .tm-format summary').click()
+  if scope=='.tm-dialog' and not row.is_visible() and loc('.tm-dialog .tm-format:not([open])').count():
+   loc('.tm-dialog .tm-format summary').click()
   row.click()
  def connect():
   loc('input[type=password]').fill('123:FAKE_TEST')
@@ -66,7 +66,7 @@ with sync_playwright() as pw:
   loc('.tm-badge').get_by_text('@ExampleBot',exact=False).wait_for()
  def send():
   press('Отправить в TG')
-  loc('dialog[open]').wait_for(state='hidden',timeout=7000)
+  loc('.tm-dialog[open]').wait_for(state='hidden',timeout=7000)
   return sent.pop()
 
  boot({'chat':'-23','profiles':{'-23':'Test'},'chatTypes':{'-23':'group'}},'http://vps.test/')
@@ -87,7 +87,7 @@ with sync_playwright() as pw:
  assert loc('.tm-attachment-preview img').nth(0).get_attribute('src').endswith('image1.png')
  assert loc('.tm-format .tm-muted').count()>0
  press('Отправить в TG')
- loc('dialog[open]').wait_for(state='hidden')
+ loc('.tm-dialog[open]').wait_for(state='hidden')
  assert len(sent)==1 and sent[0]['method']=='sendMediaGroup'
  assert 'caption' in sent[0]['body'] and 'caption_entities' in sent[0]['body']
  assert 'blockquote' in sent[0]['body']
@@ -95,25 +95,25 @@ with sync_playwright() as pw:
  select()
  loc('.tm-pictures summary').click();checks.nth(1).check()
  assert loc('.tm-picture-sent:not([hidden])').count()==2
- note=loc('dialog textarea[placeholder="Твоя заметка…"]')
+ note=loc('.tm-dialog textarea[placeholder="Твоя заметка…"]')
  note.fill('Личная заметка')
- setting('dialog','Постоянный комментарий')
- loc('dialog .tm-signature').fill('#личное')
+ setting('.tm-dialog','Постоянный комментарий')
+ loc('.tm-dialog .tm-signature').fill('#личное')
  press('Картинка')
  press('Цитата')
  assert note.input_value()=='Личная заметка'
- assert loc('dialog .tm-signature').input_value()=='#личное'
+ assert loc('.tm-dialog .tm-signature').input_value()=='#личное'
  press('Картинка')
  assert not loc('.tm-names').is_visible()
  assert not loc('.tm-image-mode').is_visible()
- assert loc('dialog textarea:visible').count()==1
+ assert loc('.tm-dialog textarea:visible').count()==1
  assert loc('.tm-own-caption').is_visible()
  assert loc('.tm-picture-grid').is_visible()
  loc('.tm-preview summary').click()
  page.wait_for_timeout(200)
  assert loc('.tm-attachment-preview img').count()==1 and loc('.tm-bubble').count()==0
  press('Отправить картинки в TG')
- loc('dialog[open]').wait_for(state='hidden')
+ loc('.tm-dialog[open]').wait_for(state='hidden')
  assert len(sent)==1 and sent[0]['method']=='sendPhoto' and 'caption' not in sent[0]['body']
  sent.clear()
  select()
@@ -123,7 +123,7 @@ with sync_playwright() as pw:
  press('Цитата')
  assert loc('.tm-names').is_visible()
  checks.nth(0).check()
- loc('dialog [contenteditable=true]').fill('Длинная цитата '*120)
+ loc('.tm-dialog [contenteditable=true]').fill('Длинная цитата '*120)
  assert loc('.tm-send').get_attribute('aria-disabled')=='true'
  page.get_by_text('Подпись Telegram вмещает',exact=False).wait_for()
  loc('.tm-image-mode').select_option('separate')
@@ -155,7 +155,7 @@ with sync_playwright() as pw:
    assert loc('.tm-picture input:checked').count()==10
   sent.clear()
   press('Отправить картинки в TG')
-  loc('dialog[open]').wait_for(state='hidden')
+  loc('.tm-dialog[open]').wait_for(state='hidden')
   assert len(sent)==1 and sent[0]['body'].count('attach://photo')==10
  sent.clear()
  page.evaluate("document.querySelector('.mes_text').insertAdjacentHTML('beforeend', '<img src=/image21.png width=200 height=200>')")
@@ -172,13 +172,13 @@ with sync_playwright() as pw:
  page.evaluate("document.querySelector('#chat').scrollTop=0")
  page.locator('.mes_text img').last.hover()
  page.get_by_role('button',name='Отправить картинку в TG').click()
- loc('dialog[open]').wait_for()
+ loc('.tm-dialog[open]').wait_for()
  assert loc('.tm-modes button[aria-pressed=true]').inner_text()=='Картинка'
  assert loc('.tm-picture input:checked').count()==1
  assert not loc('.tm-names').is_visible()
  loc('.tm-own-caption').fill('Моя подпись')
  press('Отправить картинки в TG')
- loc('dialog[open]').wait_for(state='hidden')
+ loc('.tm-dialog[open]').wait_for(state='hidden')
  assert len(sent)==1 and sent[0]['method']=='sendPhoto'
  assert 'Моя подпись' in sent[0]['body'] and 'А🪻Б' not in sent[0]['body']
  select()

@@ -721,6 +721,40 @@
     if (sharedSettings && sharedSettings.parentNode !== settingsHome)
       settingsHome.prepend(sharedSettings);
   }
+  function helpGuide() {
+    const guide = el("dialog", "tm-help-dialog");
+    const title = el("h2", "", "Как настроить Forget Me Not");
+    title.id = "tm-help-title";
+    guide.setAttribute("aria-labelledby", title.id);
+    const close = action("×", () => guide.close());
+    close.setAttribute("aria-label", "Закрыть справку");
+    const header = el("div", "tm-help-header");
+    header.append(title, close);
+    const content = el("div", "tm-help-content");
+    const steps = el("ol");
+    function step(heading, description) {
+      const item = el("li");
+      item.append(el("strong", "", heading), el("p", "", description));
+      steps.append(item);
+      return item;
+    }
+    const bot = step("Создай бота", "Открой @BotFather в Telegram, отправь /newbot и следуй его подсказкам. Задай имя и свободное имя пользователя, которое заканчивается на bot. Сохрани выданный токен и никому его не пересылай. Лучше завести отдельного бота для этого расширения.");
+    const botLink = el("a", "", "Открыть @BotFather ↗");
+    botLink.href = "https://t.me/BotFather";
+    botLink.target = "_blank";
+    botLink.rel = "noopener noreferrer";
+    bot.append(botLink);
+    step("Подготовь место отправки", "Для личной переписки открой своего бота и нажми Start. Для группы добавь туда бота. Для канала добавь его администратором с правом публиковать сообщения. Если нужны отдельные темы, включи их в группе.");
+    step("Создай профиль", "В общем списке расширений открой Forget Me Not → «Настройки подключения» → «＋ Создать». Введи название и полный ID чата: личный ID без минуса, ID группы или канала с минусом (часто начинается с -100), либо @имя публичного канала. Сохрани профиль.");
+    step("Подключи бота", "В «Настройках подключения» введи токен и нажми «Подключить / проверить». Если подключаешь канал, бот должен иметь право публиковать сообщения. Токен можно не сохранять: тогда после перезагрузки его придётся ввести снова.");
+    step("Привяжи свой Telegram", "После подключения в блоке «Владелец Telegram» нажми «Привязать Telegram». Открой одноразовую ссылку, нажми Start в личном чате с ботом, вернись в Таверну и нажми «Проверить привязку». Подтверди свой аккаунт. Ссылка действует 5 минут.");
+    step("Если в группе есть темы", "В каждой нужной теме отправь /register@ИмяТвоегоБота Название темы. Затем в профиле нажми «Получить темы». Команду должен отправить привязанный владелец.");
+    step("Проверь отправку", "Нажми «Отправить тест в Telegram». Затем выдели текст в ролевом сообщении и нажми цветочную кнопку. В окне выбери «Цитата» или «Картинка», проверь предпросмотр, профиль и тему Telegram и нажми «Отправить в TG».");
+    const warning = el("p", "tm-help-warning", "Если включить «Запомнить токен в SillyTavern», токен сохранится открытым текстом в settings.json и его резервных копиях. Не делись им. Для подключения используй HTTPS. Бот, которым пользуется другой сервис, может конфликтовать при получении команд.");
+    content.append(steps, warning);
+    guide.append(header, content);
+    return guide;
+  }
   function settings() {
     const host =
       document.querySelector("#extensions_settings2") ||
@@ -733,12 +767,14 @@
     root.id = "tm-settings";
     const toggle = el("div", "inline-drawer-toggle inline-drawer-header");
     toggle.append(
-      el("b", "", "🪻 Forget Me Not 🪻 · 0.20.2 alpha"),
+      el("b", "", "🪻 Forget Me Not 🪻 · 0.20.3 alpha"),
       el("div", "inline-drawer-icon fa-solid fa-circle-chevron-down down"),
     );
     const body = el("div", "inline-drawer-content");
     root.append(toggle, body);
     host.append(root);
+    const help = helpGuide();
+    root.append(help);
     const connection = el("details", "tm-options tm-connection");
     const panel = el("div", "tm-connect-body");
     connection.append(el("summary", "", "Настройки подключения"), panel);
@@ -768,7 +804,11 @@
       settings();
     });
     resetAll.classList.add("tm-reset-all");
-    body.append(resetAll, sharedSettings, templateSettings());
+    const actions = el("div", "tm-settings-actions");
+    const helpButton = action("Справка", () => help.showModal());
+    helpButton.classList.add("tm-help-open");
+    actions.append(helpButton, resetAll);
+    body.append(actions, sharedSettings, templateSettings());
     function draw(selected = prefs().chat, editing = false, notice = "") {
       account.replaceChildren();
       panel.replaceChildren();
@@ -1018,7 +1058,7 @@
             const format = address.startsWith("@") ? "@имя" :
               address.startsWith("-") ? "ID с минусом" : "числовой ID без минуса";
             const content = [
-              "Forget Me Not 0.20.2-alpha",
+              "Forget Me Not 0.20.3-alpha",
               "Этап: " + step,
               "Адрес: " + format,
               "Код Telegram: " + (error?.telegramCode ?? "нет"),
