@@ -767,7 +767,7 @@
     root.id = "tm-settings";
     const toggle = el("div", "inline-drawer-toggle inline-drawer-header");
     toggle.append(
-      el("b", "", "🪻 Forget Me Not 🪻 · 0.20.5 alpha"),
+      el("b", "", "🪻 Forget Me Not 🪻 · 0.20.6 alpha"),
       el("div", "inline-drawer-icon fa-solid fa-circle-chevron-down down"),
     );
     const body = el("div", "inline-drawer-content");
@@ -808,7 +808,7 @@
     const helpButton = action("Справка", () => help.showModal());
     helpButton.classList.add("tm-help-open");
     actions.append(helpButton, resetAll);
-    body.append(actions, sharedSettings, templateSettings());
+    body.append(sharedSettings, actions, templateSettings());
     function draw(selected = prefs().chat, editing = false, notice = "") {
       account.replaceChildren();
       panel.replaceChildren();
@@ -1058,7 +1058,7 @@
             const format = address.startsWith("@") ? "@имя" :
               address.startsWith("-") ? "ID с минусом" : "числовой ID без минуса";
             const content = [
-              "Forget Me Not 0.20.5-alpha",
+              "Forget Me Not 0.20.6-alpha",
               "Этап: " + step,
               "Адрес: " + format,
               "Код Telegram: " + (error?.telegramCode ?? "нет"),
@@ -1513,45 +1513,24 @@
   const presets = [
     { id: "classic", name: "🪻 Классический", runs: [
       ...names(" & "), nl, ...stamp(" • "), gap, quoted, gap,
-      run("💌 "), run("Заметка", "bold"), nl, slot("note"),
+      run("♡ "), slot("note"),
     ] },
     { id: "moon", name: "🌙 Лунный", runs: [
       run("☽  ", "bold"), ...names("  ⟡  "), run("  ☾", "bold"),
-      gap, quoted, gap, run("⊹ ࣪ ˖ ────────── ⊹ ࣪ ˖"), gap,
-      run("✧₊⁺ ", "bold"), memo, gap, ...stamp(" ꙳ "),
+      gap, quoted, nl, ...stamp(" ꙳ "), nl,
+      run("⊹ ࣪ ˖ ────────── ⊹ ࣪ ˖"), gap, run("✧₊⁺ ", "bold"), memo,
     ] },
     { id: "book", name: "📖 Страница романа", runs: [
       run("Глава ", "bold"), slot("number", "bold"), run(".", "bold"),
       nl, ...names(" и ", "italic"), gap, plain, gap,
-      run("На полях книги…", "bold"), nl, slot("note", "blockquote"),
-      gap, run("└ "), slot("date", "italic"),
-    ] },
-    { id: "letter", name: "💌 Любовное письмо", runs: [
-      run("От: ", "bold"), slot("character"), nl,
-      run("Кому: ", "bold"), slot("persona"), nl,
-      run("Дата: ", "bold"), slot("date"), gap,
-      run("──────────────"), gap, plain, gap,
-      run("──────────────"), gap, run("P.S. ", "bold"), slot("note"),
-    ] },
-    { id: "film", name: "🎞 Кадр из фильма", runs: [
-      run("REC ● "), slot("time"), nl, ...names(" / "), gap, quoted, gap,
-      run("🎬 Кадр №", "italic"), num, nl, run("📅 "), slot("date"),
-      gap, run("── "), slot("note"),
-    ] },
-    { id: "archive", name: "🕯 Тайный архив", runs: [
-      run("▰ АРХИВ ВОСПОМИНАНИЙ", "bold"), gap,
-      run("ДЕЛО №"), slot("number"), nl, slot("date"), run(" — "), slot("time"),
-      gap, run("Участники: ", "bold"), ...names(" & "), gap,
-      run("▸ Фрагмент", "bold"), nl, quoted, gap,
-      run("▸ Личная запись", "bold"), nl, memo,
+      run("└ "), slot("date", "italic"), gap,
+      run("✎﹏ На полях книги…", "bold"), nl, slot("note", "blockquote"),
     ] },
     { id: "romance", name: "🌸 Нежность", runs: [
-      run("୨୧ ──────── ୨୧"), gap, ...names("  ♡  "), gap, quoted,
-      gap, run("₊˚⊹ "), memo, gap, run("୨୧ ──────── ୨୧"), nl,
+      run("୨୧ ──────── ୨୧"), nl, ...names("  ♡  "), gap, quoted,
+      gap, run("୨୧ ──────── ୨୧"), nl,
       slot("date", "italic"), run(" • ", "italic"), slot("time", "italic"),
-    ] },
-    { id: "mini", name: "🖤 Минимализм", runs: [
-      ...names(" & "), gap, plain, gap, run("— ", "italic"), memo,
+      gap, run("₊˚⊹ "), memo,
     ] },
   ];
   const customTemplates = () => prefs().templates || [];
@@ -1636,7 +1615,8 @@
         const r = line[j];
         if (!r.k) {
           let value = r.v;
-          if (/^\s*[&×•·|,/:–—⟡꙳♡и-]\s*[#№]?\s*$/u.test(value)) {
+          if (/^\s*[&×•·|,/:–—⟡꙳♡и-]\s*[#№]?\s*$/u.test(value) &&
+              !(value.trim() === "♡" && line[j + 1]?.k === "note")) {
             const next = line.slice(j + 1).find((x) => x.k);
             if (next && !values[next.k]) continue;
             if (next && !seen) value = value.match(/[#№]/)?.[0] || "";
@@ -1778,8 +1758,8 @@
           number: true,
           format: true,
         },
-        "Wyatt",
-        "Liana",
+        "Theo",
+        "Taisia",
         "15 декабря 2026 г. • 21:54",
         "179",
         "Хочу запомнить эту сцену.",
@@ -2987,7 +2967,7 @@
         note.value.trim(),
       );
       if (includeSignature && signature.value.trim())
-        payload.text += "\n\n" + signature.value.trim();
+        payload.text = payload.text.trimEnd() + "\n\n" + signature.value.trim();
       warning.textContent = [
         opts.date && (date || "Дата недоступна, пропускаем"),
         opts.number && (id !== "" ? "#" + id : "Номер недоступен, пропускаем"),

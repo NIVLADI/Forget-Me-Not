@@ -113,11 +113,11 @@ with sync_playwright() as pw:
  loc('.tm-scroll').evaluate('e=>e.scrollTop=e.scrollHeight')
  assert loc('.tm-scroll').evaluate('e=>e.scrollTop')>0 and loc('.tm-header').bounding_box()['y']==y
  d=send()
- assert d['text']=='Wyatt & Liana\n15 декабря 2026 г. • 21:54 • №0\n\nА🪻Б\n\n💌 Заметка\nТест :з',d
+ assert d['text']=='Wyatt & Liana\n15 декабря 2026 г. • 21:54 • №0\n\nА🪻Б\n\n♡ Тест :з',d
  def spans(d):
   raw=d['text'].encode('utf-16-le')
   return [(e['type'],raw[e['offset']*2:(e['offset']+e['length'])*2].decode('utf-16-le')) for e in d['entities']]
- assert spans(d)[2:]==[('blockquote','А🪻Б'),('bold','А🪻'),('bold','Б'),('italic','Б'),('bold','Заметка')],spans(d)
+ assert spans(d)[2:]==[('blockquote','А🪻Б'),('bold','А🪻'),('bold','Б'),('italic','Б')],spans(d)
  assert d['chat_id']=='-10001'
  select()
  loc('.tm-editor').fill('\n\nЦитата 🪻 майки.\n\n')
@@ -561,11 +561,12 @@ with sync_playwright() as pw:
  page.set_viewport_size({'width':350,'height':750})
  connect()
  loc('.tm-templates summary').click()
- assert loc('.tm-shared').evaluate('e=>e.nextElementSibling.classList.contains("tm-templates") && e.children[0].classList.contains("tm-account") && e.children[1].classList.contains("tm-connection") && e.children[2].classList.contains("tm-appearance") && e.children[3].classList.contains("tm-behavior") && e.children[4].classList.contains("tm-options")')
+ assert loc('.tm-shared').evaluate('e=>e.nextElementSibling.classList.contains("tm-settings-actions") && e.nextElementSibling.nextElementSibling.classList.contains("tm-templates") && e.children[0].classList.contains("tm-account") && e.children[1].classList.contains("tm-connection") && e.children[2].classList.contains("tm-appearance") && e.children[3].classList.contains("tm-behavior") && e.children[4].classList.contains("tm-options")')
+ assert loc('.tm-templates .tm-trow').count()==4
  assert not loc('.tm-templates').get_by_text('Копия',exact=True).count()
  for view in loc('.tm-view').all():
   view.click()
-  assert loc('.tm-example:visible').count()==1 and 'Wyatt' in loc('.tm-example:visible').inner_text()
+  assert loc('.tm-example:visible').count()==1 and 'Theo' in loc('.tm-example:visible').inner_text()
   assert loc('.tm-templates select').input_value()=='classic'
  press('＋ Создать шаблон')
  loc('.tm-templates select').select_option('classic')
@@ -591,7 +592,7 @@ with sync_playwright() as pw:
  assert loc('.tm-templates').evaluate('e=>e.scrollWidth<=e.clientWidth')
  press('Сохранить шаблон')
  picker=loc('.tm-templates select')
- assert picker.locator('option').count()==9
+ assert picker.locator('option').count()==5
  picker.select_option(label='Секрет')
  custom=picker.input_value()
  data=page.evaluate('p.tavernMemories')
@@ -603,7 +604,7 @@ with sync_playwright() as pw:
  loc('.tm-dialog textarea[placeholder="Твоя заметка…"]').fill('Тайна')
  loc('.tm-preview summary').click()
  loc('.tm-bubble .tm-f-spoiler').first.wait_for()
- for ident in ['book','mini','moon','romance','classic','letter','film','archive',custom]:
+ for ident in ['book','moon','romance','classic',custom]:
   menu.select_option(ident)
   assert 'Тайна' in loc('.tm-bubble').inner_text() and 'А🪻Б' in loc('.tm-bubble').inner_text()
  press('Настройки 🪻 Forget Me Not 🪻')
@@ -634,7 +635,7 @@ with sync_playwright() as pw:
  fmt('Вставить · Номер')
  assert 'Запись' in loc('.tm-sample').inner_text() and '179' in loc('.tm-sample').inner_text()
  press('Сохранить шаблон')
- assert picker.locator('option').count()==9
+ assert picker.locator('option').count()==5
  assert not errors,errors
  loc('.tm-templates .tm-trow').last.get_by_text('Изменить').click()
  chip('Отрывок')
@@ -672,7 +673,7 @@ with sync_playwright() as pw:
  assert page.evaluate('p.tavernMemories')==original
  page.once('dialog',lambda d:d.accept())
  press('Сбросить все шаблоны')
- assert picker.input_value()=='classic' and picker.locator('option').count()==8
+ assert picker.input_value()=='classic' and picker.locator('option').count()==4
  assert page.evaluate('p.tavernMemories')==dict(original,templates=[],defaultTemplate='classic')
  assert not errors,errors
  def story(chat,persona='Liana',group=None):
@@ -696,7 +697,7 @@ with sync_playwright() as pw:
  loc('.tm-dialog .tm-preview summary').click()
  loc('.tm-dialog .tm-bubble').wait_for()
  expected=loc('.tm-dialog .tm-bubble').text_content()
- assert expected.endswith('#сюжет1 🌿') and 'Один раз' in expected
+ assert expected.endswith('\n\n#сюжет1 🌿') and 'Один раз' in expected
  assert loc('.tm-dialog .tm-count').text_content()==str(len(expected))+' / 4096'
  press('Настройки 🪻 Forget Me Not 🪻')
  press('← К цитате')
@@ -710,7 +711,7 @@ with sync_playwright() as pw:
  menu.select_option('book')
  setting('.tm-dialog','Постоянный комментарий')
  sig.fill('#сюжет2')
- assert send()['text'].endswith('#сюжет2')
+ assert send()['text'].endswith('\n\n#сюжет2')
  saved=page.evaluate('p.tavernMemories')
  assert 'Один раз' not in str(saved)
  boot(saved)
@@ -891,12 +892,12 @@ with sync_playwright() as pw:
  edit.fill('Сцена')
  loc('.tm-dialog .tm-template').select_option('moon')
  result=send()
- assert result['text']=='☽  Wyatt  ⟡  Liana  ☾\n\nСцена\n\n⊹ ࣪ ˖ ────────── ⊹ ࣪ ˖\n\n✧₊⁺ Память\n\n15 декабря 2026 г. ꙳ 21:54 ꙳ №0',result
+ assert result['text']=='☽  Wyatt  ⟡  Liana  ☾\n\nСцена\n15 декабря 2026 г. ꙳ 21:54 ꙳ №0\n⊹ ࣪ ˖ ────────── ⊹ ࣪ ˖\n\n✧₊⁺ Память',result
  boot({'chat':'-23','profiles':{'-23':'Test'},'character':False,'persona':False})
  connect()
  select()
  loc('.tm-preview summary').click()
- for ident in ['book','mini','moon','romance','classic','letter','film','archive']:
+ for ident in ['book','moon','romance','classic']:
   loc('.tm-dialog .tm-template').select_option(ident)
   t=loc('.tm-bubble').text_content()
   assert 'А🪻Б' in t and not any(k in t for k in ['⟡','P.S.','Заметка','№','Личная запись','На полях','✧₊⁺','Кому:','От:','REC']), (ident,t)
