@@ -669,7 +669,7 @@
             !window.confirm(
               "Убрать «" +
                 t.name +
-                "» из 🪻 NVLD-Memories 🪻? В Telegram всё останется. Корзина очистится при перезагрузке страницы.",
+                "» из 🪻 Forget Me Not 🪻? В Telegram всё останется. Корзина очистится при перезагрузке страницы.",
             )
           )
             return;
@@ -767,7 +767,7 @@
     root.id = "tm-settings";
     const toggle = el("div", "inline-drawer-toggle inline-drawer-header");
     toggle.append(
-      el("b", "", "🪻 Forget Me Not 🪻 · 0.20.3 alpha"),
+      el("b", "", "🪻 Forget Me Not 🪻 · 0.20.4 alpha"),
       el("div", "inline-drawer-icon fa-solid fa-circle-chevron-down down"),
     );
     const body = el("div", "inline-drawer-content");
@@ -1058,7 +1058,7 @@
             const format = address.startsWith("@") ? "@имя" :
               address.startsWith("-") ? "ID с минусом" : "числовой ID без минуса";
             const content = [
-              "Forget Me Not 0.20.3-alpha",
+              "Forget Me Not 0.20.4-alpha",
               "Этап: " + step,
               "Адрес: " + format,
               "Код Telegram: " + (error?.telegramCode ?? "нет"),
@@ -2597,7 +2597,7 @@
     const header = el("header", "tm-header");
     const gear = action("", openSettings);
     gear.classList.add("tm-gear");
-    gear.title = "Настройки 🪻 NVLD-Memories 🪻";
+    gear.title = "Настройки 🪻 Forget Me Not 🪻";
     gear.setAttribute("aria-label", gear.title);
     const icon = document.createElementNS("http://www.w3.org/2000/svg", "svg");
     icon.setAttribute("viewBox", "0 0 24 24");
@@ -3180,11 +3180,11 @@
         if (!topic.value) topic.value = "";
       }
       status.textContent = !session
-        ? "Подключите бота в настройках 🪻 NVLD-Memories 🪻."
+        ? "Подключите бота в настройках 🪻 Forget Me Not 🪻."
         : !id
           ? "Выбери профиль Telegram для этого чата."
           : !owner()
-            ? "В настройках 🪻 NVLD-Memories 🪻 нажми «Привязать Telegram»."
+            ? "В настройках 🪻 Forget Me Not 🪻 нажми «Привязать Telegram»."
             : !allowed(id)
               ? "Личные сообщения разрешены только владельцу."
               : pending(id)

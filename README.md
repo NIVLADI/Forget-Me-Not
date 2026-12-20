@@ -4,6 +4,8 @@
 
 # Forget Me Not by NVLD
 
+Установка: `https://github.com/NIVLADI/Forget-Me-Not`
+
 Сохраняй любимые моменты из SillyTavern в Telegram.
 
 1. В настройках расширения создай профиль с ID чата или @именем канала.

@@ -498,7 +498,7 @@ with sync_playwright() as pw:
  loc('.tm-editor').fill('Новая цитата')
  loc('.tm-dialog textarea[placeholder="Твоя заметка…"]').fill('Моя заметка')
  loc('.tm-preview summary').click()
- press('Настройки 🪻 NVLD-Memories 🪻')
+ press('Настройки 🪻 Forget Me Not 🪻')
  settings='.tm-settings-page'
  assert loc(settings+' .tm-shared').count()==1
  assert loc(settings).evaluate('s=>s.scrollWidth<=s.clientWidth')
@@ -513,11 +513,11 @@ with sync_playwright() as pw:
  assert loc('.tm-dialog').get_attribute('data-theme')=='iris'
  assert 'Liana' in loc('.tm-bubble').inner_text()
  topic.select_option('9')
- press('Настройки 🪻 NVLD-Memories 🪻')
+ press('Настройки 🪻 Forget Me Not 🪻')
  page.keyboard.press('Escape')
  assert topic.input_value()=='9' and 'Forest' in profile.inner_text()
  assert loc('.tm-editor').inner_text()=='Новая цитата' and loc('.tm-dialog textarea[placeholder="Твоя заметка…"]').input_value()=='Моя заметка'
- press('Настройки 🪻 NVLD-Memories 🪻')
+ press('Настройки 🪻 Forget Me Not 🪻')
  loc('.tm-x').click()
  assert topic.input_value()=='9'
  result=send()
@@ -600,7 +600,7 @@ with sync_playwright() as pw:
  for ident in ['book','mini','moon','romance','classic','letter','film','archive',custom]:
   menu.select_option(ident)
   assert 'Тайна' in loc('.tm-bubble').inner_text() and 'А🪻Б' in loc('.tm-bubble').inner_text()
- press('Настройки 🪻 NVLD-Memories 🪻')
+ press('Настройки 🪻 Forget Me Not 🪻')
  assert not loc('.tm-dialog .tm-templates').count()
  press('← К цитате')
  assert menu.input_value()==custom
@@ -692,7 +692,7 @@ with sync_playwright() as pw:
  expected=loc('.tm-dialog .tm-bubble').text_content()
  assert expected.endswith('#сюжет1 🌿') and 'Один раз' in expected
  assert loc('.tm-dialog .tm-count').text_content()==str(len(expected))+' / 4096'
- press('Настройки 🪻 NVLD-Memories 🪻')
+ press('Настройки 🪻 Forget Me Not 🪻')
  press('← К цитате')
  assert topic.input_value()=='9'
  assert send()['text']==expected
