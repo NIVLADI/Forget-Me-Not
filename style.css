@@ -1172,3 +1172,35 @@ dialog.tm-dialog.tm-fast .tm-status {
 .tm-save[data-theme="sakura"], .tm-image-action[data-theme="sakura"] {--tm-float-art:url("themes/mini/sakura.svg");--tm-float-bg:#301d29;--tm-float-accent:#edb3cb;}
 .tm-save[data-theme="dandelion"], .tm-image-action[data-theme="dandelion"] {--tm-float-art:url("themes/mini/dandelion.svg");--tm-float-bg:#14291f;--tm-float-accent:#ecdc9f;}
 .tm-save[data-theme="lily"], .tm-image-action[data-theme="lily"] {--tm-float-art:url("themes/mini/lily.svg");--tm-float-bg:#181c30;--tm-float-accent:#c1c6ed;}
+
+/* Settings cards and the alpha testing reset. */
+.tm-settings .tm-owner {
+  border: 1px solid var(--SmartThemeBorderColor, #78658d);
+  border-radius: 12px;
+  padding: 14px;
+  margin: 12px 0;
+}
+.tm-settings :is(.tm-appearance, .tm-behavior) {
+  border: 1px solid var(--SmartThemeBorderColor, #78658d);
+  border-radius: 12px;
+  padding: 14px;
+  margin: 12px 0;
+}
+.tm-settings :is(.tm-appearance, .tm-behavior) > summary {
+  cursor: pointer;
+  font-weight: 600;
+  line-height: 1.55;
+}
+.tm-settings :is(.tm-appearance, .tm-behavior)[open] > summary {
+  margin-bottom: 12px;
+}
+.tm-settings .tm-reset-all {
+  display: block;
+  margin: 12px 0 16px auto;
+  border-color: #cf7b7b;
+}
+.tm-save[data-theme].tm-holding::after {
+  border-color: var(--tm-float-bg);
+  box-shadow: 0 0 0 1px var(--tm-float-accent), 0 2px 6px #0008;
+  background: linear-gradient(var(--tm-float-accent), var(--tm-float-accent)) left / 0% 100% no-repeat var(--tm-float-bg);
+}

@@ -90,6 +90,7 @@ with sync_playwright() as pw:
  loc('dialog[open]').wait_for(state='hidden')
  assert len(sent)==1 and sent[0]['method']=='sendMediaGroup'
  assert 'caption' in sent[0]['body'] and 'caption_entities' in sent[0]['body']
+ assert 'blockquote' in sent[0]['body']
  sent.clear()
  select()
  loc('.tm-pictures summary').click();checks.nth(1).check()

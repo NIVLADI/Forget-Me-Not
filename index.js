@@ -71,7 +71,8 @@
     prefs().theme === "forest" ? "lily" :
     themes.has(prefs().theme) ? prefs().theme : "forgetmenot";
   function appearance() {
-    const section = el("div", "tm-appearance");
+    const section = el("details", "tm-options tm-appearance");
+    section.append(el("summary", "", "Темы"));
     const picker = el("select", "text_pole tm-theme");
     for (const [key, name] of themes) picker.add(new Option(name, key));
     picker.value = themeName();
@@ -79,6 +80,10 @@
       save({ theme: picker.value });
       document.querySelectorAll(".tm-save,.tm-image-action").forEach(button => button.dataset.theme = picker.value);
     };
+    section.append(field("Тема оформления", picker));
+    return section;
+  }
+  function soundControls() {
     const volume = el("div", "tm-volume");
     const slider = el("input");
     slider.type = "range";
@@ -97,16 +102,15 @@
       if (ctx?.state === "suspended") await ctx.resume().catch(() => {});
       chime(ctx);
     }));
-    section.append(
-      el("b", "", "Внешний вид"),
-      field("Тема оформления", picker),
+    const controls = document.createDocumentFragment();
+    controls.append(
       check("Звук успешной отправки", prefs().sound !== false, (v) => {
         volume.hidden = !v;
         save({ sound: v });
       }),
       volume,
     );
-    return section;
+    return controls;
   }
   // Unlock audio on the click. Only play once Telegram confirms delivery.
   let audio;
@@ -165,8 +169,9 @@
   function options(local, refresh) {
     const group = el("div", "tm-options");
     group.append(el("b", "", "Оформление цитаты"));
-    const behavior = el("div", "tm-options tm-behavior");
-    behavior.append(el("b", "", "Настройки расширения"));
+    const behavior = el("details", "tm-options tm-behavior");
+    behavior.append(el("summary", "", "Настройки расширения"));
+    if (!local) behavior.append(soundControls());
     if (!local) behavior.append(check(
       "Показывать значок на картинках",
       prefs().showImageButton !== false,
@@ -513,9 +518,7 @@
       form.append("chat_id", chat);
       if (isForum(chat)) form.append("message_thread_id", topic);
       images.forEach((blob, i) => form.append("photo" + i, blob, "image" + i + (blob.type === "image/png" ? ".png" : blob.type === "image/webp" ? ".webp" : ".jpg")));
-      // Telegram captions render blockquotes inconsistently; preserve the text
-      // and use the same formatting for the rest of the caption.
-      const caption = payload ? {caption: payload.text, caption_entities: (payload.entities || []).filter(e => e.type !== "blockquote" && e.type !== "expandable_blockquote")} : {};
+      const caption = payload ? {caption: payload.text, caption_entities: payload.entities || []} : {};
       if (images.length === 1) {
         form.append("photo", "attach://photo0");
         if (payload) {
@@ -730,7 +733,7 @@
     root.id = "tm-settings";
     const toggle = el("div", "inline-drawer-toggle inline-drawer-header");
     toggle.append(
-      el("b", "", "🪻 NVLD-Memories 🪻 · 0.19.2 visual.8"),
+      el("b", "", "🪻 Forget Me Not 🪻 · 0.20.1 alpha"),
       el("div", "inline-drawer-icon fa-solid fa-circle-chevron-down down"),
     );
     const body = el("div", "inline-drawer-content");
@@ -751,7 +754,21 @@
     sharedSettings = el("div", "tm-shared");
     const account = el("div", "tm-account");
     sharedSettings.append(account, connection, appearance(), options());
-    body.append(sharedSettings, templateSettings());
+    const resetAll = action("Сбросить всё", () => {
+      if (!window.confirm("Удалить все настройки Forget Me Not: токен бота, привязку Telegram, профили, темы, шаблоны и историю отправок? Уже отправленные сообщения в Telegram останутся.")) return;
+      session = null;
+      trash.clear();
+      saved = null;
+      hideFlower();
+      imageAction.hidden = true;
+      for (const key of Object.keys(prefs())) delete prefs()[key];
+      document.querySelectorAll(".tm-save,.tm-image-action").forEach(button => button.dataset.theme = "forgetmenot");
+      ctx().saveSettingsDebounced();
+      root.remove();
+      settings();
+    });
+    resetAll.classList.add("tm-reset-all");
+    body.append(resetAll, sharedSettings, templateSettings());
     function draw(selected = prefs().chat, editing = false, notice = "") {
       account.replaceChildren();
       panel.replaceChildren();
@@ -1001,7 +1018,7 @@
             const format = address.startsWith("@") ? "@имя" :
               address.startsWith("-") ? "ID с минусом" : "числовой ID без минуса";
             const content = [
-              "NVLD-Memories 0.19.2-visual.8",
+              "Forget Me Not 0.20.1-alpha",
               "Этап: " + step,
               "Адрес: " + format,
               "Код Telegram: " + (error?.telegramCode ?? "нет"),

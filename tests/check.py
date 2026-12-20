@@ -53,6 +53,8 @@ with sync_playwright() as pw:
  def press(t):page.get_by_role('button',name=t,exact=True).click()
  def setting(scope,name):
   row=loc(scope).get_by_text(name,exact=True)
+  if scope=='#tm-settings' and not row.is_visible() and loc('#tm-settings .tm-behavior:not([open])').count():
+   loc('#tm-settings .tm-behavior summary').click()
   if scope=='dialog' and not row.is_visible() and loc('dialog .tm-format:not([open])').count():
    loc('dialog .tm-format summary').click()
   row.click()
@@ -279,8 +281,8 @@ with sync_playwright() as pw:
  assert send()['chat_id']=='-23'
  # Opt in only after a successful connection. An ordinary session leaves no token.
  assert 'botToken' not in page.evaluate('p.tavernMemories')
- assert loc('#tm-settings .tm-behavior input').count()==4
- assert loc('#tm-settings .tm-options:not(.tm-connection):not(.tm-behavior) input').count()==5
+ assert loc('#tm-settings .tm-behavior input').count()==6
+ assert loc('#tm-settings .tm-format input').count()==5
  press('Отключить')
  setting('#tm-settings','Запомнить токен в SillyTavern')
  fail.append(True)
@@ -457,6 +459,7 @@ with sync_playwright() as pw:
   loc('.tm-x').click()
  for w,name in [(320,'lilac'),(390,'iris'),(390,'poppy'),(320,'sakura'),(390,'lycoris'),(390,'dandelion'),(430,'lily'),(390,'forgetmenot'),(700,'sakura')]:
   page.set_viewport_size({'width':w,'height':650})
+  if not loc('.tm-appearance').evaluate('e=>e.open'): loc('.tm-appearance summary').click()
   loc('.tm-theme').select_option(name)
   select()
   page.wait_for_function("()=>document.querySelector('dialog').dataset.theme===p.tavernMemories.theme")
@@ -474,6 +477,7 @@ with sync_playwright() as pw:
  select()
  send()
  assert page.evaluate('rings')==1
+ if not loc('.tm-behavior').evaluate('e=>e.open'): loc('.tm-behavior summary').click()
  loc('.tm-volume input').fill('0')
  press('Прослушать')
  assert page.evaluate('rings')==1
@@ -500,6 +504,7 @@ with sync_playwright() as pw:
  loc(settings+' input[type=password]').fill('123:FAKE_TEST')
  press('Подключить / проверить')
  loc(settings+' .tm-badge').get_by_text('@ExampleBot',exact=False).wait_for()
+ loc(settings+' .tm-appearance summary').click()
  loc(settings+' .tm-theme').select_option('iris')
  loc(settings+' .tm-format summary').click()
  setting(settings,'Добавлять имя персоны')
@@ -854,6 +859,7 @@ with sync_playwright() as pw:
  boot({'chat':'-23','profiles':{'-23':'Test'},'persona':True,'date':True,'number':True})
  assert not loc('#tm-settings .tm-format').evaluate('e=>e.open')
  assert loc('.tm-volume input').input_value()=='100'
+ loc('.tm-behavior summary').click()
  loc('.tm-volume input').fill('37')
  assert page.evaluate('p.tavernMemories.volume')==37
  boot(page.evaluate('p.tavernMemories'))
