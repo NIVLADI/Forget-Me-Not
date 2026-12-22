@@ -1229,11 +1229,12 @@ dialog.tm-dialog.tm-decor[data-theme="poppy"] {
 .tm-dialog[data-theme="lycoris"] .tm-header::before,
 .tm-dialog[data-theme="lycoris"] .tm-header::after {filter:saturate(.9) brightness(.98);}
 .tm-dialog.tm-decor[data-theme] .tm-modes button.tm-action[aria-pressed=true] {
-  background:var(--tm-tab) !important;
+  background:var(--tm-send) !important;
   color:#17213a !important;
   -webkit-text-fill-color:#17213a !important;
-  border:2px solid color-mix(in srgb,var(--tm-tab) 72%,white) !important;
-  box-shadow:0 2px 10px #0005,inset 0 1px #fff8 !important;
+  border:2px solid color-mix(in srgb,var(--tm-send) 78%,white) !important;
+  box-shadow:0 3px 12px #0006,inset 0 1px #fff9 !important;
+  font-weight:700 !important;
 }
 dialog.tm-dialog.tm-decor .tm-footer button.menu_button.tm-send:not([aria-disabled="true"]) {
   background:var(--tm-send) !important;
