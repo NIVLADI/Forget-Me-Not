@@ -651,6 +651,10 @@ dialog.tm-dialog .tm-footer button.menu_button.tm-send {
   text-shadow: none !important;
   opacity: 1 !important;
   filter: none !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+  -webkit-text-stroke: 0 !important;
+  mix-blend-mode: normal !important;
   background: var(--tm-accent, #9fddff) !important;
   color: #101929 !important;
   -webkit-text-fill-color: currentColor !important;
@@ -1232,9 +1236,25 @@ dialog.tm-dialog.tm-decor[data-theme="poppy"] {
   background:var(--tm-send) !important;
   color:#17213a !important;
   -webkit-text-fill-color:#17213a !important;
+  -webkit-text-stroke:0 !important;
+  text-shadow:none !important;
+  opacity:1 !important;
+  filter:none !important;
+  backdrop-filter:none !important;
+  -webkit-backdrop-filter:none !important;
+  mix-blend-mode:normal !important;
   border:2px solid color-mix(in srgb,var(--tm-send) 78%,white) !important;
+  border-radius:8px !important;
   box-shadow:0 3px 12px #0006,inset 0 1px #fff9 !important;
   font-weight:700 !important;
+  font-size:15px !important;
+  line-height:1.25 !important;
+  padding:9px 8px !important;
+}
+@media (max-width:350px) {
+  .tm-dialog.tm-decor[data-theme] .tm-modes button.tm-action[aria-pressed=true] {
+    font-size:14px !important;
+  }
 }
 dialog.tm-dialog.tm-decor .tm-footer button.menu_button.tm-send:not([aria-disabled="true"]) {
   background:var(--tm-send) !important;

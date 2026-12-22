@@ -475,7 +475,7 @@ with sync_playwright() as pw:
   assert loc('.tm-modes button[aria-pressed=true]').evaluate("e=>getComputedStyle(e).borderTopWidth==='2px' && getComputedStyle(e).borderTopStyle==='solid'")
   assert loc('.tm-send').evaluate("e=>getComputedStyle(e).borderTopStyle==='solid'")
   color=loc('.tm-send').evaluate("e=>getComputedStyle(e).backgroundColor")
-  assert loc('.tm-modes button[aria-pressed=true]').evaluate("e=>getComputedStyle(e).backgroundColor===getComputedStyle(document.querySelector('.tm-send')).backgroundColor && getComputedStyle(e).borderTopColor===getComputedStyle(document.querySelector('.tm-send')).borderTopColor && getComputedStyle(e).boxShadow===getComputedStyle(document.querySelector('.tm-send')).boxShadow")
+  assert loc('.tm-modes button[aria-pressed=true]').evaluate("e=>{let a=getComputedStyle(e),b=getComputedStyle(document.querySelector('.tm-send'));return a.backgroundColor===b.backgroundColor && a.borderTopColor===b.borderTopColor && a.boxShadow===b.boxShadow && a.opacity===b.opacity && a.filter===b.filter && a.textShadow===b.textShadow && a.backdropFilter===b.backdropFilter && a.fontSize===b.fontSize && a.borderRadius===b.borderRadius}")
   loc('.tm-modes button').nth(1).click()
   assert loc('.tm-modes button[aria-pressed=true]').evaluate("(e,color)=>getComputedStyle(e).backgroundColor===color",color)
   loc('.tm-modes button').nth(0).click()
@@ -540,9 +540,10 @@ with sync_playwright() as pw:
  assert not errors,errors
  # Switching the settings connection must not overwrite the last quote destination.
  boot({'chat':'-23','profiles':{'-23':'One','-10002':'Two'},'chatTypes':{'-23':'group','-10002':'forum'},'groups':{'12@-10002':[{'id':'9','name':'B'}]},'theme':'moon'})
- page.add_style_tag(content='.menu_button {background:#132836 !important;color:#132836 !important;opacity:.3 !important}')
+ page.add_style_tag(content='.menu_button {background:#132836 !important;color:#132836 !important;opacity:.3 !important;filter:brightness(.7) !important;text-shadow:0 0 7px white !important;backdrop-filter:blur(8px) !important}')
  connect()
  select()
+ assert loc('.tm-modes button[aria-pressed=true]').evaluate("e=>{let s=getComputedStyle(e);return s.opacity==='1'&&s.filter==='none'&&s.textShadow==='none'&&s.backdropFilter==='none'}")
  profile.select_option('-10002')
  assert loc('.tm-send').is_disabled()
  page.get_by_text('Выбери тему Telegram для отправки.').wait_for()
