@@ -1,6 +1,13 @@
 """Offline UI regression test. Run with Python, Playwright and Chromium."""
 from playwright.sync_api import sync_playwright
-import shutil,time,base64,json,re
+import shutil,time,base64,json,re,os,struct,zlib
+def large_png():
+ width=height=1900
+ pixels=b''.join(b'\0'+os.urandom(width*3) for _ in range(height))
+ def chunk(kind,data):
+  return struct.pack('!I',len(data))+kind+data+struct.pack('!I',zlib.crc32(kind+data))
+ return b'\x89PNG\r\n\x1a\n'+chunk(b'IHDR',struct.pack('!2I5B',width,height,8,2,0,0,0))+chunk(b'IDAT',zlib.compress(pixels))+chunk(b'IEND',b'')
+large_image=large_png()
 reject=[]
 updates=[]
 html="""<meta charset=utf-8><div id=extensions_settings2></div>
@@ -20,7 +27,9 @@ with sync_playwright() as pw:
    return route.fulfill(path='fonts/'+req.url.split('/')[-1],content_type='font/otf')
   if req.url in ("http://localhost:8000/", "http://vps.test/"):
    return route.fulfill(content_type="text/html",body=html)
-  if req.url.startswith('http://vps.test/image'): return route.fulfill(body=base64.b64decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jRZkAAAAASUVORK5CYII='),content_type='image/png')
+  if req.url.startswith('http://vps.test/image'):
+   small=base64.b64decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jRZkAAAAASUVORK5CYII=')
+   return route.fulfill(body=large_image if 'imageLarge' in req.url else small,content_type='image/png')
   assert req.url.startswith('https://api.telegram.org/bot123:FAKE_TEST/')
   requests.append(req.url)
   method=req.url.split('/')[-1]
@@ -167,7 +176,8 @@ with sync_playwright() as pw:
  page.add_style_tag(content='#chat {height:300px;overflow:auto} .mes_text {min-height:1200px}')
  page.locator('.mes_text img').last.hover()
  assert page.get_by_role('button',name='Отправить картинку в TG').is_visible()
- page.evaluate('''() => {let img=document.querySelector('.mes_text img:last-child');let el=document.createElement('button');el.id='imaginy-overlay';el.textContent='Imaginy';el.style.cssText='position:fixed;z-index:200;left:'+img.getBoundingClientRect().left+'px;top:'+img.getBoundingClientRect().top+'px;width:50px;height:40px';document.body.append(el)}''')
+ assert page.get_by_role('button',name='Отправить картинку в TG').evaluate("e=>e.parentElement.classList.contains('tm-image-action-host') && getComputedStyle(e).position==='absolute'")
+ page.evaluate('''() => {let img=document.querySelector('.mes_text img:last-of-type');let el=document.createElement('button');el.id='imaginy-overlay';el.textContent='Imaginy';el.style.cssText='position:fixed;z-index:200;left:'+img.getBoundingClientRect().left+'px;top:'+img.getBoundingClientRect().top+'px;width:50px;height:40px';document.body.append(el)}''')
  loc('#imaginy-overlay').hover()
  assert page.get_by_role('button',name='Отправить картинку в TG').is_visible()
  loc('#imaginy-overlay').evaluate('e=>e.remove()')
@@ -205,6 +215,16 @@ with sync_playwright() as pw:
  assert len(sent)==1 and sent[0]['method']=='sendPhoto'
  assert 'name="parse_mode"\r\n\r\nHTML' in sent[0]['body']
  assert '<blockquote><b>&quot;Лисом — это еще комплимент, обычно меня здесь либо раздолбаем величают, либо местным дипломатом.&quot;</b></blockquote>' in sent[0]['body'],sent[0]['body'][:1200]
+ sent.clear()
+ page.evaluate("document.querySelector('.mes_text').insertAdjacentHTML('beforeend', '<img src=/imageLarge.png>')")
+ select()
+ loc('.tm-pictures summary').click()
+ loc('.tm-picture input').first.check()
+ loc('.tm-picture input').last.check()
+ press('Отправить в TG')
+ loc('.tm-dialog[open]').wait_for(state='hidden',timeout=20000)
+ assert len(sent)==1 and sent[0]['method']=='sendMediaGroup'
+ assert 'уменьшены картинки №2' in loc('.tm-delivered').last.inner_text()
  sent.clear()
  assert not errors,errors
  print('PASS: caption album, pictures only, preview, text restore, caption limit, separate, fast text only')

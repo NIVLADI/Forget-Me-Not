@@ -472,9 +472,12 @@ with sync_playwright() as pw:
   assert loc(".tm-emblem").count()==0
   assert loc('.tm-header').bounding_box()['height']<=170
   assert loc('.tm-header').evaluate("""e=>{let l=getComputedStyle(e,'::before'),r=getComputedStyle(e,'::after');return l.top==='0px'&&l.top===r.top&&l.width===r.width&&e.scrollWidth<=e.clientWidth}""")
+  assert loc('.tm-modes button[aria-pressed=true]').evaluate("e=>getComputedStyle(e).borderTopWidth==='2px' && getComputedStyle(e).borderTopStyle==='solid'")
+  assert loc('.tm-send').evaluate("e=>getComputedStyle(e).borderTopStyle==='solid'")
   color=loc('.tm-send').evaluate("e=>getComputedStyle(e).backgroundColor")
   loc('.tm-editor').fill('')
   assert loc('.tm-send').is_disabled() and '🚫' in loc('.tm-send').inner_text()
+  assert loc('.tm-send').evaluate("e=>getComputedStyle(e).borderTopStyle==='dashed'")
   assert color!=loc('.tm-send').evaluate("e=>getComputedStyle(e).backgroundColor")
   loc('.tm-scroll').evaluate('e=>e.scrollTop=e.scrollHeight')
   loc('.tm-x').click()
@@ -583,7 +586,7 @@ with sync_playwright() as pw:
  assert not design.locator('.tm-f-spoiler').count()
  fmt('Повторить действие')
  assert design.locator('.tm-f-spoiler').count()
- chip('Персонаж')
+ chip('Бот')
  fmt('Подчёркнутый')
  fmt('Зачёркнутый')
  page.once('dialog',lambda d:d.accept('https://example.com/'))

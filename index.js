@@ -803,7 +803,7 @@
     root.id = "tm-settings";
     const toggle = el("div", "inline-drawer-toggle inline-drawer-header");
     toggle.append(
-      el("b", "", "🪻 Forget Me Not 🪻 · 0.20.7 alpha"),
+      el("b", "", "🪻 Forget Me Not 🪻 · 0.20.8 alpha"),
       el("div", "inline-drawer-icon fa-solid fa-circle-chevron-down down"),
     );
     const body = el("div", "inline-drawer-content");
@@ -1094,7 +1094,7 @@
             const format = address.startsWith("@") ? "@имя" :
               address.startsWith("-") ? "ID с минусом" : "числовой ID без минуса";
             const content = [
-              "Forget Me Not 0.20.7-alpha",
+              "Forget Me Not 0.20.8-alpha",
               "Этап: " + step,
               "Адрес: " + format,
               "Код Telegram: " + (error?.telegramCode ?? "нет"),
@@ -1512,7 +1512,7 @@
   }
   // Templates store plain text runs and atomic placeholders, never editor HTML.
   const variables = {
-    character: "Персонаж",
+    character: "Бот",
     persona: "Персона",
     date: "Дата",
     time: "Время",
@@ -2266,8 +2266,18 @@
       imageAction.hidden = true;
       return;
     }
-    imageAction.style.top = rect.top + 8 + "px";
-    imageAction.style.left = Math.min(innerWidth - 54, rect.right - 50) + "px";
+    const host = img.closest("#chat .mes_text");
+    if (!host) return;
+    if (imageAction.parentElement !== host) {
+      imageAction.parentElement?.classList.remove("tm-image-action-host");
+      host.classList.add("tm-image-action-host");
+      host.append(imageAction);
+    }
+    const hostRect = host.getBoundingClientRect();
+    imageAction.classList.add("tm-image-anchored");
+    imageAction.style.top = rect.top - hostRect.top + host.scrollTop + 8 + "px";
+    imageAction.style.left = Math.min(innerWidth - 54, rect.right - 50) -
+      hostRect.left + host.scrollLeft + "px";
   }
   document.addEventListener("pointerover", e => {
     if (prefs().showImageButton === false || dialog.open) return;
@@ -2432,8 +2442,40 @@
     const response = await fetch(url, { credentials: new URL(url).origin === location.origin ? "same-origin" : "omit", referrerPolicy: "no-referrer", signal: AbortSignal.timeout(20000) });
     if (!response.ok) throw Error("image");
     const blob = await response.blob();
-    if (!/^image\/(jpeg|png|webp)$/.test(blob.type) || blob.size > 10 * 1024 * 1024) throw Error("image");
-    return blob;
+    if (!/^image\/(jpeg|png|webp)$/.test(blob.type)) throw Error("image");
+    if (blob.size <= 10 * 1024 * 1024) return {blob, compressed: false};
+    let bitmap;
+    try {
+      bitmap = await createImageBitmap(blob);
+      const max = 9 * 1024 * 1024;
+      const type = blob.type;
+      let scale = Math.min(1, 4096 / Math.max(bitmap.width, bitmap.height),
+        10000 / (bitmap.width + bitmap.height));
+      for (let attempt = 0; attempt < 5; attempt++, scale *= .75) {
+        const width = Math.max(1, Math.round(bitmap.width * scale));
+        const height = Math.max(1, Math.round(bitmap.height * scale));
+        const canvas = typeof OffscreenCanvas === "function"
+          ? new OffscreenCanvas(width, height) : document.createElement("canvas");
+        canvas.width = width;
+        canvas.height = height;
+        const context = canvas.getContext("2d");
+        if (!context) throw Error("image");
+        if (type === "image/jpeg") {
+          context.fillStyle = "#fff";
+          context.fillRect(0, 0, width, height);
+        }
+        context.drawImage(bitmap, 0, 0, width, height);
+        for (const quality of type === "image/png" ? [1] : [.86, .72, .58]) {
+          const smaller = canvas.convertToBlob
+            ? await canvas.convertToBlob({type, quality})
+            : await new Promise((resolve) => canvas.toBlob(resolve, type, quality));
+          if (smaller?.type === type && smaller.size <= max)
+            return {blob: smaller, compressed: true};
+        }
+      }
+    } catch { throw Error("image"); }
+    finally { bitmap?.close?.(); }
+    throw Error("image");
   }
   async function openMoment({ a, m, r, initialImage }, fast = false) {
     if (!a.isConnected) return;
@@ -2885,12 +2927,18 @@
       delete status.dataset.hint;
       status.textContent = "Отправляем…";
       const sound = prepareChime();
+      const resizedImages = [];
       try {
         if (!fast && selectedImages.length && !imagesDelivered) {
           status.textContent = "Загружаем картинки…";
           const blobs = [];
-          for (const url of selectedImages) blobs.push(await imageBlob(url));
-          status.textContent = "Отправляем картинки…";
+          for (const [i, url] of selectedImages.entries()) {
+            const prepared = await imageBlob(url);
+            blobs.push(prepared.blob);
+            if (prepared.compressed) resizedImages.push(i + 1);
+          }
+          status.textContent = "Отправляем картинки…" +
+            (resizedImages.length ? " Уменьшены: №" + resizedImages.join(", №") : "");
           const imageCaption = onlyImages() && ownCaption.value.trim()
             ? {text: ownCaption.value.trim(), entities: []}
             : withCaption() ? batch[0] : null;
@@ -2949,13 +2997,14 @@
         dialog.close();
         const destination = [profile.selectedOptions[0]?.textContent,
           isForum(chat) && topic.selectedOptions[0]?.textContent].filter(Boolean).join(" · ");
-        const notice = el("div", "tm-delivered", "✓ Отправлено · " + destination);
+        const notice = el("div", "tm-delivered", "✓ Отправлено · " + destination +
+          (resizedImages.length ? " · уменьшены картинки №" + resizedImages.join(", №") : ""));
         notice.setAttribute("role", "status");
         document.body.append(notice);
         setTimeout(() => notice.remove(), 2600);
       } catch (error) {
         status.textContent = error.message === "image"
-          ? "Не удалось загрузить картинки. Поддерживаются JPG, PNG и WebP до 10 МБ. Внешний сайт может запрещать загрузку. Ничего не отправлено."
+          ? "Не удалось подготовить картинки. Большие JPG, PNG и WebP уменьшаются до 10 МБ; внешний сайт может запрещать загрузку. Ничего не отправлено."
           : imagesDelivered && !delivered
           ? "Картинки отправлены, текст не подтверждён. Проверь Telegram перед повтором. Картинки не будут отправлены повторно."
           : delivered
@@ -2977,7 +3026,7 @@
     brandCredit.href = "https://t.me/nivladish";
     brandCredit.target = "_blank";
     brandCredit.rel = "noopener noreferrer";
-    const charField = field("Персонаж", author),
+    const charField = field("Бот", author),
       personaField = field("Персона", persona);
     const names = el("div", "tm-names");
     names.append(charField, personaField);
