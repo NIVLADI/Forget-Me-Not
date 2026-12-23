@@ -803,7 +803,7 @@
     root.id = "tm-settings";
     const toggle = el("div", "inline-drawer-toggle inline-drawer-header");
     toggle.append(
-      el("b", "", "🪻 Forget Me Not 🪻 · 0.20.13 alpha"),
+      el("b", "", "🪻 Forget Me Not 🪻 · 0.20.14 alpha"),
       el("div", "inline-drawer-icon fa-solid fa-circle-chevron-down down"),
     );
     const body = el("div", "inline-drawer-content");
@@ -1094,7 +1094,7 @@
             const format = address.startsWith("@") ? "@имя" :
               address.startsWith("-") ? "ID с минусом" : "числовой ID без минуса";
             const content = [
-              "Forget Me Not 0.20.13-alpha",
+              "Forget Me Not 0.20.14-alpha",
               "Этап: " + step,
               "Адрес: " + format,
               "Код Telegram: " + (error?.telegramCode ?? "нет"),
@@ -2999,6 +2999,7 @@
           isForum(chat) && topic.selectedOptions[0]?.textContent].filter(Boolean).join(" · ");
         const notice = el("div", "tm-delivered", "✓ Отправлено · " + destination +
           (resizedImages.length ? " · уменьшены картинки №" + resizedImages.join(", №") : ""));
+        notice.dataset.theme = dialog.dataset.theme || themeName();
         notice.setAttribute("role", "status");
         document.body.append(notice);
         setTimeout(() => notice.remove(), 2600);
