@@ -50,6 +50,7 @@ with sync_playwright() as pw:
   loc('.tm-save').click(delay=1100 if fast else 0)
   if fast:return
   loc('.tm-dialog[open]').wait_for()
+  loc('.tm-dialog .tm-telegram:not([open]) summary').click() if loc('.tm-dialog .tm-telegram:not([open])').count() else None
  def press(t):page.get_by_role('button',name=t,exact=True).click()
  def setting(scope,name):
   row=loc(scope).get_by_text(name,exact=True)
@@ -129,7 +130,7 @@ with sync_playwright() as pw:
  loc('input[placeholder^="-100…"]').fill('-10002')
  press('Сохранить профиль')
  press('Подключить / проверить')
- press('Получить темы')
+ press('Получить темы в TG')
  loc('#tm-settings .tm-connection select').last.select_option('9')
  assert loc('#tm-settings .tm-connection select').last.locator('option').count()==3
  press('Отправить тест в Telegram')
@@ -139,6 +140,7 @@ with sync_playwright() as pw:
  assert topic.input_value()=='' and profile.input_value()=='-10002'
  setting('.tm-dialog','Сохранить пост целиком')
  setting('.tm-dialog','Сохранять форматирование')
+ loc('.tm-dialog .tm-telegram:not([open]) summary').click() if loc('.tm-dialog .tm-telegram:not([open])').count() else None
  topic.select_option('9')
  d=send()
  assert d['chat_id']=='-10002' and d['message_thread_id']==9
@@ -245,7 +247,7 @@ with sync_playwright() as pw:
  loc('#tm-settings .tm-profile').select_option('-10003')
  page.once('dialog',lambda dialog:dialog.accept())
  press('Удалить')
- press('Получить темы')
+ press('Получить темы в TG')
  loc('#tm-settings .tm-connection select').last.select_option('5')
  before=sum(u.endswith('/getUpdates') for u in requests)
  def create(address):
@@ -268,6 +270,7 @@ with sync_playwright() as pw:
   assert not topic.is_visible()
   profile.select_option('-10002')
   assert topic.is_visible() and loc('.tm-dialog .tm-primary').is_disabled()
+  loc('.tm-dialog .tm-telegram:not([open]) summary').click() if loc('.tm-dialog .tm-telegram:not([open])').count() else None
   topic.select_option('9')
   profile.select_option(cid)
   assert not topic.is_visible()
@@ -322,7 +325,7 @@ with sync_playwright() as pw:
  boot({'chat':'-10002','profiles':{'-10002':'A','-10001':'B'},'groups':{'12@-10001':[{'id':'9','name':'Other'}]},'remember':True})
  connect()
  def pull():
-  press('Получить темы')
+  press('Получить темы в TG')
   page.get_by_text('Тем в профиле ·',exact=False).wait_for()
  def active():
   return page.evaluate("p.tavernMemories.groups['12@-10002']")
@@ -341,6 +344,7 @@ with sync_playwright() as pw:
  pull()
  assert active()[0]['name']=='Локальное имя'
  select()
+ loc('.tm-dialog .tm-telegram:not([open]) summary').click() if loc('.tm-dialog .tm-telegram:not([open])').count() else None
  topic.select_option('9')
  send()
  press('Отключить')
@@ -525,6 +529,7 @@ with sync_playwright() as pw:
  press('← К цитате')
  assert loc('.tm-dialog').get_attribute('data-theme')=='iris'
  assert 'Liana' in loc('.tm-bubble').inner_text()
+ loc('.tm-dialog .tm-telegram:not([open]) summary').click() if loc('.tm-dialog .tm-telegram:not([open])').count() else None
  topic.select_option('9')
  press('Настройки 🪻 Forget Me Not 🪻')
  page.keyboard.press('Escape')
@@ -547,6 +552,7 @@ with sync_playwright() as pw:
  profile.select_option('-10002')
  assert loc('.tm-send').is_disabled()
  page.get_by_text('Выбери тему Telegram для отправки.').wait_for()
+ loc('.tm-dialog .tm-telegram:not([open]) summary').click() if loc('.tm-dialog .tm-telegram:not([open])').count() else None
  topic.select_option('9')
  assert loc('.tm-send').evaluate("e=>getComputedStyle(e).backgroundColor!=='rgb(19, 40, 54)' && getComputedStyle(e).opacity==='1'")
  assert send()['chat_id']=='-10002'
@@ -560,7 +566,7 @@ with sync_playwright() as pw:
  select()
  assert profile.input_value()=='-10002' and topic.input_value()=='9'
  press('Отмена')
- setting('#tm-settings','Запоминать последнюю выбранную тему')
+ setting('#tm-settings','Запоминать последнюю выбранную тему в TG')
  select()
  assert profile.input_value()=='-10002' and topic.input_value()==''
  press('Отмена')
@@ -613,6 +619,7 @@ with sync_playwright() as pw:
  loc('.tm-preview summary').click()
  loc('.tm-bubble .tm-f-spoiler').first.wait_for()
  for ident in ['book','moon','romance','classic',custom]:
+  loc('.tm-dialog .tm-format:not([open]) summary').click() if loc('.tm-dialog .tm-format:not([open])').count() else None
   menu.select_option(ident)
   assert 'Тайна' in loc('.tm-bubble').inner_text() and 'А🪻Б' in loc('.tm-bubble').inner_text()
  press('Настройки 🪻 Forget Me Not 🪻')
@@ -651,6 +658,7 @@ with sync_playwright() as pw:
  fmt('Ссылка')
  press('Сохранить шаблон')
  select()
+ loc('.tm-dialog .tm-format:not([open]) summary').click() if loc('.tm-dialog .tm-format:not([open])').count() else None
  menu.select_option(label='С нуля')
  loc('.tm-editor').fill('л'*4800)
  loc('.tm-dialog textarea[placeholder="Твоя заметка…"]').fill('Не входит')
@@ -693,7 +701,9 @@ with sync_playwright() as pw:
  select()
  assert not profile.input_value()
  profile.select_option('-10002')
+ loc('.tm-dialog .tm-telegram:not([open]) summary').click() if loc('.tm-dialog .tm-telegram:not([open])').count() else None
  topic.select_option('9')
+ loc('.tm-dialog .tm-format:not([open]) summary').click() if loc('.tm-dialog .tm-format:not([open])').count() else None
  menu.select_option('moon')
  setting('.tm-dialog','Добавлять имя персоны')
  note=loc('.tm-dialog textarea[placeholder="Твоя заметка…"]')
@@ -716,6 +726,7 @@ with sync_playwright() as pw:
  assert not profile.input_value() and not sig.is_visible() and not sig.input_value()
  assert menu.input_value()=='classic'
  profile.select_option('-23')
+ loc('.tm-dialog .tm-format:not([open]) summary').click() if loc('.tm-dialog .tm-format:not([open])').count() else None
  menu.select_option('book')
  setting('.tm-dialog','Постоянный комментарий')
  sig.fill('#сюжет2')
@@ -832,6 +843,7 @@ with sync_playwright() as pw:
  before=len(sent)
  loc('.tm-send').click(force=True)
  assert topic.get_attribute('aria-invalid')=='true' and len(sent)==before
+ loc('.tm-dialog .tm-telegram:not([open]) summary').click() if loc('.tm-dialog .tm-telegram:not([open])').count() else None
  topic.select_option('9')
  assert topic.get_attribute('aria-invalid') is None
  names.first.fill('Уайатт')
@@ -898,6 +910,7 @@ with sync_playwright() as pw:
  page.mouse.up()
  assert height(edit)>box['height']+35,(height(edit),box)
  edit.fill('Сцена')
+ loc('.tm-dialog .tm-format:not([open]) summary').click() if loc('.tm-dialog .tm-format:not([open])').count() else None
  loc('.tm-dialog .tm-template').select_option('moon')
  result=send()
  assert result['text']=='☽  Wyatt  ⟡  Liana  ☾\n\nСцена\n15 декабря 2026 г. ꙳ 21:54 ꙳ №0\n⊹ ࣪ ˖ ────────── ⊹ ࣪ ˖\n\n✧₊⁺ Память',result
@@ -906,6 +919,7 @@ with sync_playwright() as pw:
  select()
  loc('.tm-preview summary').click()
  for ident in ['book','moon','romance','classic']:
+  loc('.tm-dialog .tm-format:not([open]) summary').click() if loc('.tm-dialog .tm-format:not([open])').count() else None
   loc('.tm-dialog .tm-template').select_option(ident)
   t=loc('.tm-bubble').text_content()
   assert 'А🪻Б' in t and not any(k in t for k in ['⟡','P.S.','Заметка','№','Личная запись','На полях','✧₊⁺','Кому:','От:','REC']), (ident,t)

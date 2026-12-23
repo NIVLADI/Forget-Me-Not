@@ -405,8 +405,8 @@ dialog.tm-dialog[open] {
 }
 .tm-dialog[data-theme="sakura"] {
   --tm-art: url("themes/sakura.svg");
-  --tm-bg: #3f2738;
-  --tm-accent: #ffc1d9;
+  --tm-bg: #a85e54;
+  --tm-accent: #ffddcb;
 }
 .tm-dialog[data-theme="lilac"] {
   --tm-art: url("themes/lilac.svg");

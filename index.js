@@ -16,7 +16,7 @@
     date: "Добавлять дату и время",
     number: "Добавлять номер сообщения",
     recall: "Запоминать оформление после отправки",
-    remember: "Запоминать последнюю выбранную тему",
+    remember: "Запоминать последнюю выбранную тему в TG",
   };
   const prefs = () => (ctx().extensionSettings.tavernMemories ??= {});
   function save(p) {
@@ -72,7 +72,7 @@
     themes.has(prefs().theme) ? prefs().theme : "forgetmenot";
   function appearance() {
     const section = el("details", "tm-options tm-appearance");
-    section.append(el("summary", "", "Темы"));
+    section.append(el("summary", "", "Тема расширения"));
     const picker = el("select", "text_pole tm-theme");
     for (const [key, name] of themes) picker.add(new Option(name, key));
     picker.value = themeName();
@@ -80,7 +80,7 @@
       save({ theme: picker.value });
       document.querySelectorAll(".tm-save,.tm-image-action").forEach(button => button.dataset.theme = picker.value);
     };
-    section.append(field("Тема оформления", picker));
+    section.append(picker);
     return section;
   }
   function soundControls() {
@@ -637,7 +637,7 @@
     function paint() {
       const topics = [...topicsOf(key)];
       summary.textContent =
-        "Управление темами" +
+        "Управление темами в TG" +
         (showBot ? " · бот " + key.split("@")[0] : "") +
         " (" +
         topics.length +
@@ -803,7 +803,7 @@
     root.id = "tm-settings";
     const toggle = el("div", "inline-drawer-toggle inline-drawer-header");
     toggle.append(
-      el("b", "", "🪻 Forget Me Not 🪻 · 0.20.10 alpha"),
+      el("b", "", "🪻 Forget Me Not 🪻 · 0.20.11 alpha"),
       el("div", "inline-drawer-icon fa-solid fa-circle-chevron-down down"),
     );
     const body = el("div", "inline-drawer-content");
@@ -1094,7 +1094,7 @@
             const format = address.startsWith("@") ? "@имя" :
               address.startsWith("-") ? "ID с минусом" : "числовой ID без минуса";
             const content = [
-              "Forget Me Not 0.20.10-alpha",
+              "Forget Me Not 0.20.11-alpha",
               "Этап: " + step,
               "Адрес: " + format,
               "Код Telegram: " + (error?.telegramCode ?? "нет"),
@@ -1296,7 +1296,7 @@
             "/register@" + session.bot.username + " Название",
           ),
           action(
-            "Получить темы",
+            "Получить темы в TG",
             run(async () => {
               const active = session,
                 expected = owner();
@@ -1314,7 +1314,7 @@
               draw(selected, false, "Тем в профиле · " + total);
             }),
           ),
-          field("Проверка темы", list),
+          field("Проверка темы в TG", list),
         );
       }
       panel.append(
@@ -3165,7 +3165,7 @@
     dialog.oninput = () => {
       if (!inSettings) refresh();
     };
-    const topicField = field("Тема Telegram", topic);
+    const topicField = field("Тема в TG", topic);
     const destinationType = el("div", "tm-destination");
     const scroll = el("div", "tm-scroll");
     const resetPanel = el("div", "tm-reset-panel");
@@ -3217,16 +3217,16 @@
     });
     const templateField = field("Шаблон сообщения", template);
     const noteField = field("Комментарий · необязательно", note);
+    const telegramBlock = el("details", "tm-options tm-telegram");
+    telegramBlock.append(el("summary", "", "Настройки Telegram"));
+    telegramBlock.append(field("Профиль Telegram", profile), destinationType, topicField);
     const formatBlock = options(opts, refresh);
+    formatBlock.querySelector(".tm-format-fields").prepend(templateField);
     formatBlock.append(warning);
     scroll.append(
-      ...fast ? [] : [modes], names, area, count, meter, wholeToggle, templateField,
-      formatBlock, pictures, ownCaptionField,
-      field("Профиль Telegram", profile),
-      destinationType,
-      topicField,
-      noteField,
-      noteHint,
+      ...fast ? [] : [modes], names, area, count, meter, wholeToggle,
+      noteField, noteHint, pictures, formatBlock, ownCaptionField,
+      telegramBlock,
       signatureToggle,
       signatureField,
       preview,
