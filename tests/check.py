@@ -28,7 +28,7 @@ with sync_playwright() as pw:
   if method=="getChat" and cid==-12345:
    return route.fulfill(json={"ok":False,"error_code":400,"description":"Bad Request: chat not found"},headers={"Access-Control-Allow-Origin":"*"})
   kind={-23:'group',-10004:'channel',-10005:'channel',-10006:'channel',245:'private'}.get(cid,'supergroup')
-  answer={"getMe":{"id":12,"username":"ExampleBot"},"getChat":{"is_forum":cid in [-10001,-10002],"id":cid,"type":kind},
+  answer={"getMe":{"id":12,"username":"ExampleBot"},"getChat":{"is_forum":cid in [-10001,-10002,-100123,-100124],"id":cid,"type":kind},
    "getChatMember":{"status":"administrator","can_post_messages":cid!=-10006},
    "getUpdates":updates+[{"message":{"from":{"id":245,"is_bot":False},"message_id":100+i,"date":int(time.time())-300,"chat":{"id":-10002},"message_thread_id":i,"text":"/register@"+name+" Тема"}} for i,name in [(5,"ExampleBot"),(6,"OtherBot"),(9,"ExampleBot")]]}
   if method=="sendMessage":sent.append(req.post_data_json)
@@ -262,6 +262,7 @@ with sync_playwright() as pw:
   page.get_by_text('✓ Подключено',exact=False).wait_for()
   assert loc('#tm-settings .tm-profile').input_value()==cid
   assert not loc('#tm-settings .tm-command').count()
+  if cid in ('-10004','-10005'): page.once('dialog',lambda d:d.accept())
   press('Отправить тест в Telegram')
   page.get_by_text('Тест отправлен').wait_for()
   d=sent.pop()
@@ -927,5 +928,64 @@ with sync_playwright() as pw:
   assert 'А🪻Б' in t and not any(k in t for k in ['⟡','P.S.','Заметка','№','Личная запись','На полях','✧₊⁺','Кому:','От:','REC']), (ident,t)
  press('Отмена')
  assert not errors,errors
+
+ before=len(sent)
+ boot({'telegramOwners':{}})
+ w=loc('.tm-wizard')
+ def hit(label):w.get_by_role('button',name=label,exact=True).click()
+ press('Начать настройку')
+ w.locator('input[type=password]').fill('123:FAKE_TEST')
+ hit('Подключить бота')
+ code=w.locator('code').inner_text()
+ updates.append({'message':{'from':{'id':245,'is_bot':False},'chat':{'type':'private','id':245},'text':code}})
+ page.once('dialog',lambda d:d.accept())
+ hit('Проверить привязку')
+ hit('Далее')
+ hit('🗂 Группа с темами')
+ w.locator('input').nth(1).fill('https://t.me/c/123/5/42')
+ w.locator('input').last.fill('Rose')
+ hit('Проверить подключение')
+ hit('Завершить настройку')
+ assert page.evaluate('p.tavernMemories.groups["12@-100123"][0].id')=='5'
+ press('＋ Добавить тему по ссылке')
+ w.locator('input').first.fill('https://t.me/c/124/5/42')
+ w.locator('input').last.fill('Other')
+ hit('Добавить тему')
+ w.get_by_text('Ссылка относится к другой группе.').wait_for()
+ w.locator('input').first.fill('https://t.me/c/123/42?thread=5')
+ hit('Добавить тему')
+ w.get_by_text('Эта тема уже добавлена.').wait_for()
+ w.locator('input').first.fill('https://t.me/c/123/42')
+ hit('Добавить тему')
+ w.get_by_text('В ссылке нет номера темы',exact=False).last.wait_for()
+ hit('Закрыть')
+ press('＋ Добавить профиль')
+ hit('📢 Канал')
+ w.locator('input').last.fill('@public')
+ hit('Проверить подключение')
+ hit('Завершить настройку')
+ assert len(sent)==before and not errors and len(page.evaluate('p.tavernMemories.profiles'))==2
+ data=page.evaluate('p.tavernMemories')
+ boot(data)
+ assert not w.is_visible()
+ assert page.evaluate('p.tavernMemories.groups')==data['groups']
+ assert page.evaluate('p.tavernMemories.profiles')==data['profiles']
+ connect()
+ press('＋ Добавить профиль')
+ hit('💬 Обычная группа')
+ w.locator('summary').last.click()
+ code=w.locator('a').get_attribute('href').split('startgroup=')[1]
+ updates.append({'message':{'from':{'id':245,'is_bot':False},'chat':{'type':'group','id':-23},'text':'/start@ExampleBot '+code}})
+ hit('Найти группу')
+ hit('Завершить настройку')
+ assert page.evaluate('p.tavernMemories.chat')=='-23'
+ press('＋ Добавить профиль')
+ hit('👤 Личный диалог с ботом')
+ hit('Проверить подключение')
+ hit('Завершить настройку')
+ assert page.evaluate('p.tavernMemories.chat')=='245'
+ assert len(sent)==before and not errors
+ print('Beta OK')
+
  print('Chromium OK')
  b.close()

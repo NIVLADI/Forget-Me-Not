@@ -1341,3 +1341,33 @@ dialog.tm-dialog[data-theme] .tm-scroll > details > summary {
 dialog.tm-dialog[data-theme] button {
   border: 1px solid color-mix(in srgb, var(--tm-accent) 85%, white) !important;
 }
+
+dialog.tm-wizard {
+  width:min(94vw,490px);
+  max-height:88dvh;
+  box-sizing:border-box;
+  overflow:auto;
+  padding:28px 22px 18px;
+  color:#f4f7ff;
+  background:linear-gradient(150deg,#304e72,#162740 65%);
+  border:1px solid #afcff7;
+  border-radius:20px;
+  box-shadow:0 20px 70px #0008;
+  color-scheme:dark;
+}
+.tm-wizard::backdrop {background:#080e1dc9;}
+.tm-wizard .tm-steps {display:grid;grid-template-columns:minmax(0,1fr);gap:12px;}
+.tm-wizard .tm-steps small {letter-spacing:.1em;color:#bbdbff;}
+.tm-wizard .tm-steps h2 {
+  margin:0;padding:16px 0 16px 78px;
+  background:url("themes/forgetmenot.svg") left center/74px auto no-repeat;
+  font-size:1.28em;color:#fff;
+}
+.tm-wizard :is(p,summary) {line-height:1.45;margin:6px 0;}
+.tm-wizard summary {cursor:pointer;color:#cbe3ff;font-weight:600;}
+.tm-wizard details {padding:8px 12px;border:1px solid #ffffff47;border-radius:12px;}
+.tm-wizard .tm-action,.tm-wizard .tm-command {display:block;width:100%;margin:5px 0;padding:10px;border-radius:10px;overflow-wrap:anywhere;white-space:normal;}
+.tm-wizard .tm-command {color:#c3e3ff;}
+.tm-wizard .tm-steps > button:first-of-type {background:#c1e0ff;color:#152743;text-shadow:none;font-weight:bold;}
+.tm-wizard .tm-status {color:#ffdfb4;overflow-wrap:anywhere;}
+.tm-wizard .text_pole {width:100%;min-width:0;}

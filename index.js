@@ -780,16 +780,28 @@
     botLink.target = "_blank";
     botLink.rel = "noopener noreferrer";
     bot.append(botLink);
-    step("Подготовь место отправки", "Для личной переписки открой своего бота и нажми Start. Для группы добавь туда бота. Для канала добавь его администратором с правом публиковать сообщения. Если нужны отдельные темы, включи их в группе.");
-    step("Создай профиль", "В общем списке расширений открой Forget Me Not → «Настройки подключения» → «＋ Создать». Введи название и полный ID чата: личный ID без минуса, ID группы или канала с минусом (часто начинается с -100), либо @имя публичного канала. Сохрани профиль.");
-    step("Подключи бота", "В «Настройках подключения» введи токен и нажми «Подключить / проверить». Если подключаешь канал, бот должен иметь право публиковать сообщения. Токен можно не сохранять: тогда после перезагрузки его придётся ввести снова.");
-    step("Привяжи свой Telegram", "После подключения в блоке «Владелец Telegram» нажми «Привязать Telegram». Открой одноразовую ссылку, нажми Start в личном чате с ботом, вернись в Таверну и нажми «Проверить привязку». Подтверди свой аккаунт. Ссылка действует 5 минут.");
-    step("Если в группе есть темы", "В каждой нужной теме отправь /register@ИмяТвоегоБота Название темы. Затем в профиле нажми «Получить темы». Команду должен отправить привязанный владелец.");
-    step("Проверь отправку", "Нажми «Отправить тест в Telegram». Затем выдели текст в ролевом сообщении и нажми цветочную кнопку. В окне выбери «Цитата» или «Картинка», проверь предпросмотр, профиль и тему Telegram и нажми «Отправить в TG».");
+    step("Подключи бота", "Нажми «Начать настройку» в Forget Me Not. Вставь токен из BotFather. Если не сохранять токен, после перезагрузки его нужно будет ввести снова.");
+    step("Привяжи свой Telegram", "Открой одноразовую ссылку, нажми Start в личном чате с ботом и вернись в Таверну. Если нужно, нажми «Проверить привязку». Подтверди только свой аккаунт. Ссылка действует 5 минут.");
+    step("Создай профиль", "Выбери личный чат, группу, группу с темами или канал. Для группы можно открыть выбор в Telegram либо вставить ссылку на сообщение. Канал подключается вручную по ID, @имени или ссылке. Боту нужны права администратора с разрешением на публикацию.");
+    step("Если в группе есть темы", "В профиле нажми «＋ Добавить тему по ссылке», вставь ссылку на сообщение внутри темы и укажи название. Если в ссылке нет номера темы, в каждой нужной теме отправь /register@ИмяТвоегоБота Название темы. Затем в профиле нажми «Получить темы в TG». Команду должен отправить привязанный владелец.");
+    step("Проверь отправку", "Тест необязателен. В канале его увидят подписчики. Для отправки цитаты выдели текст в ролевом сообщении и нажми цветочную кнопку. В окне выбери «Цитата» или «Картинка», проверь предпросмотр, профиль и тему Telegram и нажми «Отправить в TG».");
     const warning = el("p", "tm-help-warning", "Если включить «Запомнить токен в SillyTavern», токен сохранится открытым текстом в settings.json и его резервных копиях. Не делись им. Для подключения используй HTTPS. Бот, которым пользуется другой сервис, может конфликтовать при получении команд.");
     content.append(steps, warning);
     guide.append(header, content);
     return guide;
+  }
+  function telegramAddress(raw) {
+    if (validAddress(raw)) return {chat: raw};
+    const match = /^(?:https?:\/\/)?t\.me\/(c\/[1-9]\d*|[a-z][\w]{0,31})\/(?:([1-9]\d*)\/)?([1-9]\d*)\/?(?:\?([^#]*))?$/i.exec(raw);
+    if (!match) return null;
+    const chat = match[1].startsWith("c/") ? "-100"+match[1].slice(2) : "@"+match[1];
+    const query = new URLSearchParams(match[4]);
+    const thread = query.get("thread");
+    const topic = match[2] || thread;
+    if (!validAddress(chat) || query.has("comment") || query.getAll("thread").length>1 ||
+        (match[2] && thread && thread!==match[2]) ||
+        (topic != null && (!/^[1-9]\d*$/.test(topic) || Number(topic)>2147483647))) return null;
+    return {chat,topic};
   }
   function settings() {
     const host =
@@ -803,7 +815,7 @@
     root.id = "tm-settings";
     const toggle = el("div", "inline-drawer-toggle inline-drawer-header");
     toggle.append(
-      el("b", "", "🪻 Forget Me Not 🪻 · 0.20.15 alpha"),
+      el("b", "", "🪻 Forget Me Not 🪻 · 0.21.0 beta"),
       el("div", "inline-drawer-icon fa-solid fa-circle-chevron-down down"),
     );
     const body = el("div", "inline-drawer-content");
@@ -845,8 +857,226 @@
     helpButton.classList.add("tm-help-open");
     actions.append(helpButton, resetAll);
     body.append(sharedSettings, actions, templateSettings());
+    const wizard = el("dialog", "tm-wizard");
+    wizard.setAttribute("aria-label", "Настройка Telegram");
+    root.append(wizard);
+    wizard.onclose = () => { if (!wizard.open) wizard.replaceChildren(); };
+    function setup(existing = "") {
+      if (wizard.open || restoring) return;
+      wizard.showModal();
+      const checkpoint = () => prefs().setupReview?.bot === session?.bot.id && prefs().setupReview?.chat;
+      const page = el("div", "tm-steps");
+      const message = el("div", "tm-status");
+      message.setAttribute("role", "status");
+      const close = action("Закрыть", () => wizard.close());
+      wizard.replaceChildren(page, message, close);
+      const text = s => el("p", "", s);
+      const tip = (title, body) => {
+        const d = el("details");
+        d.append(el("summary", "", title), text(body));
+        return d;
+      };
+      const link = (label, href) => {
+        const a = el("a", "tm-command", label);
+        Object.assign(a, {href, target:"_blank", rel:"noopener noreferrer"});
+        return a;
+      };
+      function stage(n, title, ...items) {
+        message.textContent = "";
+        page.replaceChildren(el("small", "", "ШАГ " + n + " ИЗ 4   " + "● ".repeat(n) + "○ ".repeat(4-n)),
+          el("h2", "", title), ...items);
+        wizard.scrollTop = 0;
+      }
+      const fail = reason => { throw new SetupError(reason); };
+      function run(fn) {
+        return async () => {
+          const active = session;
+          const valid = () => wizard.open && session === active && page.isConnected;
+          const buttons = [...page.querySelectorAll("button")];
+          buttons.forEach(b => b.disabled = true);
+          message.textContent = "Проверяем…";
+          try {
+            await fn(valid);
+            if (message.textContent === "Проверяем…") message.textContent = "";
+          } catch (e) {
+            if (page.isConnected) message.textContent = e instanceof SetupError ? e.message :
+              e.telegramCode === 401 ? "Токен не принят. Скопируй его заново из @BotFather." :
+              e.telegramCode === 403 || e.telegramReason === "chat not found" ? "У бота нет доступа к чату. Проверь адрес и добавь бота в чат." :
+              "Не удалось подключиться. Проверь токен, адрес, доступ бота к чату и соединение.";
+          } finally {
+            buttons.forEach(b => b.disabled = false);
+          }
+        };
+      }
+      class SetupError extends Error {}
+      function copyCommand(command) {
+        return action("Скопировать команду", async () => {
+          try {
+            await navigator.clipboard.writeText(command.isConnected ? command.textContent : page.querySelector(".tm-owner code").textContent);
+            message.textContent = "Команда скопирована";
+          } catch {
+            message.textContent = "Выдели команду и скопируй вручную.";
+          }
+        });
+      }
+      function bot() {
+        const token = input();
+        token.type = "password";
+        token.autocomplete = "new-password";
+        let remember = !!stored();
+        const guide = tip("Как создать бота?", "Открой @BotFather, отправь /newbot. Укажи имя, затем свободное имя пользователя на латинице с окончанием bot. Скопируй токен из ответа целиком. Никому его не пересылай.");
+        guide.open = !session;
+        guide.append(link("Открыть @BotFather ↗", "https://t.me/BotFather"));
+        stage(1, "Подключи своего бота", guide, field("Токен бота", token),
+          check("Сохранить токен и подключаться автоматически", remember, v => remember = v),
+          text("Токен хранится без шифрования в settings.json. Без сохранения после перезагрузки его нужно ввести снова."),
+          action("Подключить бота", run(async valid => {
+            const candidate = {token:token.value.trim()};
+            if (!/^\d+:[\w-]+$/.test(candidate.token)) fail("Скопируй токен целиком, включая цифры перед двоеточием.");
+            candidate.bot = await telegram(candidate, "getMe");
+            if (!valid()) return;
+            if (stored() && stored() !== candidate.token && !confirm("Заменить сохранённое подключение?")) return;
+            session = candidate;
+            save({botToken:remember ? candidate.token : "",autoConnect:remember});
+            draw();
+            bind();
+          })));
+        if (session) page.prepend(action("Продолжить с @" + session.bot.username, bind));
+      }
+      function bind() {
+        stage(2, "Привяжи аккаунт", text("✓ Подключён @" + session.bot.username));
+        if (owner()) page.append(text("✓ Аккаунт Telegram привязан"), action("Далее", chooseKind));
+        else {
+          ownerControls(page, run, () => { draw(); bind(); });
+          page.querySelector(".tm-owner button").click();
+          page.append(copyCommand(page.querySelector(".tm-owner code")));
+          page.addEventListener("click", event => {
+            if (!event.target.closest("a")) return;
+            window.addEventListener("focus", () => {
+              if (wizard.open && page.isConnected && !owner())
+                page.querySelector(".tm-owner button")?.click();
+            }, {once:true});
+          }, {once:true});
+        }
+        page.append(action("Назад", bot));
+      }
+      function chooseKind() {
+        stage(3, "Куда сохранять воспоминания?", text("Для каждого чата можно создать отдельный профиль."),
+          ...["private","group","forum","channel"].map(k => action(kinds[k], () => destination(k))),
+          action("Назад", bind));
+      }
+      function destination(kind) {
+        const forum = kind === "forum", personal = kind === "private", channel = kind === "channel";
+        const name = input(), address = input(), title = input();
+        name.maxLength = title.maxLength = 60;
+        address.placeholder = "https://t.me/c/1234567890/42";
+        stage(3, kinds[kind], text(personal ? "Открой бота и нажми Start. Аккаунт определится по привязке." :
+          channel ? "В настройках канала открой «Администраторы», добавь бота и разреши публикацию сообщений. Подключение проходит без команд в канале." :
+          "Добавь @" + session.bot.username + " в группу и разреши отправку сообщений."),
+          field("Название профиля для себя · необязательно", name));
+        if (existing) stage(3, "Добавить тему · " + savedProfiles()[existing]);
+        const help = tip("Что такое ID и где взять ссылку?", "ID — номер чата в Telegram. Открой сообщение" + (forum ? " внутри нужной темы" : "") + ". На компьютере нажми правой кнопкой, на телефоне удерживай сообщение. Выбери «Копировать ссылку» и вставь её целиком. Из t.me/c/1234567890/42 получится ID -1001234567890. Последнее число — номер сообщения. Для публичного чата подходит и @имя.");
+        if (!personal) page.append(field(existing ? "Ссылка на сообщение внутри темы" : "Ссылка на сообщение или ID чата", address), help);
+        if (forum) page.append(field("Название темы в TG",title),text("Ссылка вида t.me/c/1234567890/5/42 добавит группу и тему за один раз. Если номера темы нет, используй команду в дополнительных настройках."));
+        async function connectTo(raw, valid) {
+          const parsed = telegramAddress(raw);
+          if (!parsed) fail("Вставь ссылку на сообщение Telegram, ID или @имя чата.");
+          const chat = await telegram(session,"getChat",{chat_id:parsed.chat});
+          if (!valid()) return;
+          const id = String(chat.id);
+          if (!Number.isSafeInteger(chat.id) || classify(chat)!==kind || (personal && id!==owner()))
+            fail("Тип чата не совпадает. Проверь адрес и выбранный тип профиля.");
+          if (existing && id!==existing) fail("Ссылка относится к другой группе.");
+          if (channel) {
+            const member = await telegram(session,"getChatMember",{chat_id:id,user_id:session.bot.id});
+            if (!valid()) return;
+            if (member.status!=="creator" && !(member.status==="administrator" && member.can_post_messages))
+              fail("Дай боту права администратора канала с разрешением на публикацию.");
+          }
+          const key = sessionKey(id);
+          const topic = forum && parsed.topic;
+          if (forum && parsed.topic && !title.value.trim()) fail("Дай теме название.");
+          if (forum && !topic && title.value.trim()) fail("В ссылке нет номера темы. Вставь ссылку с номером темы или очисти название для подключения только группы.");
+          if (existing && !topic) fail("В ссылке нет номера темы. Используй /register в настройках подключения.");
+          if (topic) {
+
+            const list = topicsOf(key);
+            if (list.some(t => String(t.id)===topic)) fail("Эта тема уже добавлена.");
+            storeTopics(key,[...list,{id:topic,name:title.value.trim()}]);
+          }
+          const label = savedProfiles()[id] || name.value.trim() || chat.title || chat.first_name || id;
+          save({profiles:{...savedProfiles(),[id]:label}, chatTypes:{...prefs().chatTypes,[id]:kind},
+            ...(existing ? {} : selectDestination(id)), setupReview:{bot:session.bot.id, chat:id}});
+          draw(id);
+          review(id,topic);
+        }
+        page.append(action(existing ? "Добавить тему" : "Проверить подключение",run(valid => connectTo(personal ? owner() : address.value.trim(),valid))));
+        if (!channel && !personal && !existing) {
+          const code = "fm_" + Array.from(crypto.getRandomValues(new Uint8Array(16)), x => x.toString(16).padStart(2,"0")).join("");
+          const auto = tip("Подключить группу автоматически", "Выбери группу в Telegram и подтверди добавление бота. Затем вернись и нажми кнопку проверки. В группе появится команда запуска.");
+          auto.append(link("Выбрать группу ↗","https://t.me/"+session.bot.username+"?startgroup="+code),
+            action("Найти группу",run(async valid => {
+              const updates = await telegram(session,"getUpdates",{timeout:0});
+              if (!valid()) return;
+              const m = updates.map(u=>u.message).find(m=>senderId(m)===owner() &&
+                ["group","supergroup"].includes(m.chat.type) &&
+                ["/start "+code,"/start@"+session.bot.username+" "+code].includes(m.text));
+              if (!m) fail("Группа пока не найдена. Повтори проверку или вставь ссылку на сообщение.");
+              await connectTo(String(m.chat.id),valid);
+            })));
+          page.append(auto);
+        }
+        if (personal) {
+          const manual = tip("Ввести ID вручную", "Можно указать только ID привязанного владельца. Твой ID — "+owner());
+          manual.append(address,action("Проверить ID",run(valid=>connectTo(address.value.trim(),valid))));
+          page.append(manual);
+        }
+        page.append(action("Назад",()=>{if (existing) review(existing); else chooseKind();}));
+      }
+      function review(id, topic) {
+        const picker = el("select","text_pole");
+        stage(4,"Проверь подключение",text("@"+session.bot.username+" · "+savedProfiles()[id]),text(kinds[kindOf(id)]));
+        if (isForum(id)) {
+          topicsFor(picker,id);
+          if (topic) picker.value=topic;
+          page.append(field("Тема в TG",picker),action("＋ Добавить тему",()=>{existing=id;destination("forum");}));
+          const fallback = tip("Если в ссылке нет номера темы", "Отправь команду в нужной теме от привязанного аккаунта. Замени «Название» своим текстом. Затем нажми «Получить темы в TG». Команду увидят участники группы.");
+          const command = el("code","tm-command","/register@"+session.bot.username+" Название");
+          fallback.append(command, copyCommand(command), action("Получить темы в TG",run(async valid=>{
+            const updates = await telegram(session,"getUpdates",{timeout:0});
+            if (!valid()) return;
+            importTopics(sessionKey(id),id,session.bot.username,updates);
+            draw(id);
+            review(id);
+            message.textContent = "Тем в профиле · " + topicsOf(sessionKey(id)).length;
+          })));
+          page.append(fallback);
+        }
+        if (kindOf(id)==="channel") page.append(text("✓ Права на публикацию проверены. Тест необязателен. Подписчики увидят тестовое сообщение."));
+        page.append(action("Отправить тест",run(async valid=>{
+          if (isForum(id) && !picker.value) fail("Сначала выбери тему.");
+          if (kindOf(id)==="channel" && !confirm("Опубликовать тест в канале? Его увидят подписчики.")) return;
+          await sendTo(id,picker.value,{text:"🪻 Forget Me Not\nСоединение установлено!\nSome moments deserve forever.",entities:[]});
+          if(valid()) message.textContent="✓ Тест отправлен";
+        })),text("Выдели отрывок и нажми на цветочек. Для быстрой отправки удерживай его после первой обычной отправки."),
+        action("Завершить настройку",()=>{save({setupReview:null});wizard.close();draw(id);}),
+        action("Добавить ещё профиль",()=>{existing="";chooseKind();}));
+      }
+      const resume = checkpoint();
+      if (!session) bot();
+      else if (!owner()) bind();
+      else if (existing) destination("forum");
+      else if (resume && savedProfiles()[resume] && allowed(resume)) review(resume);
+      else chooseKind();
+    }
     function draw(selected = prefs().chat, editing = false, notice = "") {
       account.replaceChildren();
+      if (!restoring) {
+        const count = Object.keys(savedProfiles()).length;
+        if (!count) account.append(el("b","","Добро пожаловать в Forget Me Not!"), el("p","","Сохраняй цитаты и картинки в Telegram. Подключим бота за четыре шага."));
+        account.append(action(prefs().setupReview && savedProfiles()[prefs().setupReview.chat] ? "Продолжить настройку" : count && owner() ? "＋ Добавить профиль" : "Начать настройку", () => setup()));
+        connection.firstElementChild.textContent = "Профили Telegram · " + count + " · Настройки подключения";
+      }
       panel.replaceChildren();
       if (!window.isSecureContext) {
         const warning = el(
@@ -887,7 +1117,7 @@
       chat.readOnly = !creating && !pending(selected);
       if (editing || creating) {
         const commit = action("Сохранить профиль", () => {
-          const address = chat.value.trim();
+          const address = telegramAddress(chat.value.trim())?.chat || "";
           if (!validAddress(address)) {
             status.textContent =
               "Укажите числовой ID чата или @имя публичного канала.";
@@ -941,9 +1171,11 @@
           item.append(el("strong", "", label), document.createTextNode(" — " + guidance));
           examples.append(item);
         }
+        const idGuide = el("details");
+        idGuide.append(el("summary","","Что такое ID и где его найти?"), el("p","","ID — номер чата. Нажми правой кнопкой на сообщение или удерживай его на телефоне. Выбери «Копировать ссылку» и вставь её выше. Из https://t.me/c/1234567890/42 получится -1001234567890. Для личного чата смотри ID в блоке «Владелец Telegram»."));
         addressHelp.append(
-          examples,
-          el("p", "", "Вводи ID целиком, со знаком минус, если он есть. Для публичного канала вводи @имя целиком. Ссылки t.me и приглашения в этом поле не принимаются. Бота можно подключить после сохранения профиля."),
+          idGuide, examples,
+          el("p", "", "Вводи ID целиком, со знаком минус, если он есть. Для публичного канала вводи @имя целиком. Можно вставить ссылку на сообщение, но не приглашение. Бота можно подключить после сохранения профиля."),
         );
         panel.append(
           field("Название профиля", title),
@@ -1089,12 +1321,12 @@
         "Подключить / проверить",
         run(async () => {
           diagnostics.replaceChildren();
-          const address = chat.value.trim();
+          const address = telegramAddress(chat.value.trim())?.chat || "";
           function report(step, error, reason) {
             const format = address.startsWith("@") ? "@имя" :
               address.startsWith("-") ? "ID с минусом" : "числовой ID без минуса";
             const content = [
-              "Forget Me Not 0.20.15-alpha",
+              "Forget Me Not 0.21.0-beta",
               "Этап: " + step,
               "Адрес: " + format,
               "Код Telegram: " + (error?.telegramCode ?? "нет"),
@@ -1284,6 +1516,7 @@
       }
       if (forum) {
         topicsFor(list, selected);
+        panel.append(action("＋ Добавить тему по ссылке", () => setup(selected)));
         panel.append(
           el(
             "p",
@@ -1325,6 +1558,7 @@
               status.textContent = "Сначала выберите тему";
               return;
             }
+            if (kindOf(selected) === "channel" && !confirm("Опубликовать тест в канале? Его увидят подписчики.")) return;
             await sendTo(selected, list.value, {
               text: "🪻 Forget Me Not 🪻\nSome moments deserve forever\n• проверка связи •",
               entities: [
