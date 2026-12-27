@@ -788,13 +788,15 @@ with sync_playwright() as pw:
  story('plot1')
  page.evaluate('()=>{const shell=document.createElement("section");document.body.prepend(shell);shell.append(document.querySelector("#chat"),document.querySelector("#send_form"));shell.id="sheld"}')
  page.add_style_tag(content="#sheld {display:flex;flex-direction:column;height:90vh} #chat {flex:1;overflow:auto} #chat:after {content:'';display:block;height:1400px} #send_form{height:80px}")
+ chat_box=loc('#chat').bounding_box()
  select(True)
  loc('.tm-abort').wait_for()
  assert not loc('.tm-dialog').evaluate('d=>d.matches(":modal")')
  assert loc('.tm-dialog').bounding_box()['height']<110
  assert len(sent)==before and 'Forest' in loc('.tm-dialog .tm-status').inner_text()
  assert loc('#chat').bounding_box()['height']>200
- assert loc('#chat').evaluate('e=>e.getBoundingClientRect().bottom<=document.querySelector(".tm-fast").getBoundingClientRect().top')
+ assert loc('#chat').bounding_box()==chat_box
+ assert loc('#chat').evaluate('e=>Math.abs(e.getBoundingClientRect().bottom-document.querySelector(".tm-fast").getBoundingClientRect().bottom)<10')
  page.mouse.move(70,100)
  page.mouse.wheel(0,200)
  page.wait_for_function("document.querySelector('#chat').scrollTop > 0",timeout=1700)

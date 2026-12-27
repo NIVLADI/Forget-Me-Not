@@ -803,7 +803,7 @@
     root.id = "tm-settings";
     const toggle = el("div", "inline-drawer-toggle inline-drawer-header");
     toggle.append(
-      el("b", "", "🪻 Forget Me Not 🪻 · 0.20.14 alpha"),
+      el("b", "", "🪻 Forget Me Not 🪻 · 0.20.15 alpha"),
       el("div", "inline-drawer-icon fa-solid fa-circle-chevron-down down"),
     );
     const body = el("div", "inline-drawer-content");
@@ -1094,7 +1094,7 @@
             const format = address.startsWith("@") ? "@имя" :
               address.startsWith("-") ? "ID с минусом" : "числовой ID без минуса";
             const content = [
-              "Forget Me Not 0.20.14-alpha",
+              "Forget Me Not 0.20.15-alpha",
               "Этап: " + step,
               "Адрес: " + format,
               "Код Telegram: " + (error?.telegramCode ?? "нет"),
@@ -2380,7 +2380,7 @@
       dialog.addEventListener("cancel", abort);
       dialog.addEventListener("close", abort);
       document.addEventListener("visibilitychange", abort);
-      cancel.focus();
+      cancel.focus({ preventScroll: true });
     });
   }
   document.addEventListener("selectionchange", capture, true);
@@ -3287,7 +3287,17 @@
       .filter(Boolean).join(" · ");
     dialog.classList.add("tm-fast");
     const anchor = document.querySelector("#form_sheld") || document.querySelector("#send_form");
-    if (anchor) anchor.before(dialog);
+    function positionNotice() {
+      const rect = anchor?.getBoundingClientRect();
+      const visible = rect?.width && rect.top > 100 && rect.top <= innerHeight;
+      dialog.style.setProperty("--tm-bottom", (visible ? innerHeight - rect.top + 4 : 12) + "px");
+      dialog.style.setProperty("--tm-center", (visible ? rect.left + rect.width / 2 : innerWidth / 2) + "px");
+      dialog.style.setProperty("--tm-width", (visible ? rect.width : innerWidth) * 0.96 + "px");
+    }
+    positionNotice();
+    const observer = new ResizeObserver(positionNotice);
+    if (anchor) observer.observe(anchor);
+    window.addEventListener("resize", positionNotice);
     dialog.show();
     try {
       if (prefs().quickDelay !== false) {
@@ -3302,10 +3312,11 @@
       }
       await send.onclick();
     } finally {
+      observer.disconnect();
+      window.removeEventListener("resize", positionNotice);
       dialog.classList.remove("tm-fast");
       const reopen = dialog.open && !sent;
       if (reopen) dialog.close();
-      document.body.append(dialog);
       if (reopen) {
         dialog.showModal();
         if (status.textContent) status.scrollIntoView({ block: "nearest" });

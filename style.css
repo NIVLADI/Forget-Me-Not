@@ -940,19 +940,20 @@ dialog.tm-dialog.tm-fast {
 .tm-volume button { font-size:.9em; }
 .tm-format-fields { padding:6px 0; }
 dialog.tm-dialog.tm-fast[open] {
-  position:static !important;
-  inset:auto !important;
+  position:fixed !important;
+  inset:auto auto max(var(--tm-bottom), env(safe-area-inset-bottom)) var(--tm-center) !important;
+  z-index:10000;
   flex:none;
   align-self:center;
-  width:min(96%, 460px) !important;
+  width:min(var(--tm-width), 460px) !important;
   min-height:0 !important;
   height:auto !important;
   max-height:none !important;
   max-width:96%;
   padding:0 !important;
-  margin:3px auto !important;
+  margin:0 !important;
   box-shadow:none;
-  transform:none !important;
+  transform:translateX(-50%) !important;
 }
 dialog.tm-dialog.tm-fast .tm-scroll {
   padding:0;
