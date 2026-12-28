@@ -866,7 +866,7 @@
     root.id = "tm-settings";
     const toggle = el("div", "inline-drawer-toggle inline-drawer-header");
     toggle.append(
-      el("b", "", "🪻 Forget Me Not 🪻 · 0.21.6 beta"),
+      el("b", "", "🪻 Forget Me Not 🪻 · 0.21.7 beta"),
       el("div", "inline-drawer-icon fa-solid fa-circle-chevron-down down"),
     );
     const body = el("div", "inline-drawer-content");
@@ -1409,7 +1409,7 @@
             const format = address.startsWith("@") ? "@имя" :
               address.startsWith("-") ? "ID с минусом" : "числовой ID без минуса";
             const content = [
-              "Forget Me Not 0.21.6-beta",
+              "Forget Me Not 0.21.7-beta",
               "Этап: " + step,
               "Адрес: " + format,
               "Код Telegram: " + (error?.telegramCode ?? "нет"),
@@ -2792,8 +2792,26 @@
     finally { bitmap?.close?.(); }
     throw Error("image");
   }
+  function setupMessage() {
+    return "Отправка недоступна. Открой список расширений → Forget Me Not и " +
+          (!session && Object.keys(savedProfiles()).length ? "подключи бота в настройках профиля." :
+            "пройди настройку Telegram.");
+  }
   async function openMoment({ a, m, r, initialImage }, fast = false) {
     if (!a.isConnected) return;
+    if (!Object.keys(savedProfiles()).some(configured)) {
+      hideFlower();
+      dialog.dataset.theme = themeName();
+      dialog.classList.add("tm-decor");
+      const notice = el("div", "tm-setup-only");
+      const dismiss = action("×", () => dialog.close());
+      dismiss.setAttribute("aria-label", "Закрыть");
+      dismiss.classList.add("tm-x");
+      notice.append(el("div", "", setupMessage()), dismiss);
+      dialog.replaceChildren(notice);
+      dialog.showModal();
+      return;
+    }
     const context = ctx();
     const story = storyKey(context);
     let remembered = story ? prefs().stories?.[story] : null;
@@ -3447,9 +3465,7 @@
       const needsSetup = !Object.keys(savedProfiles()).some(configured);
       setupHint.hidden = !needsSetup;
       if (needsSetup) {
-        setupHint.textContent = "Отправка недоступна. Открой список расширений → Forget Me Not и " +
-          (!session && Object.keys(savedProfiles()).length ? "подключи бота в настройках профиля." :
-            "пройди настройку Telegram.");
+        setupHint.textContent = setupMessage();
         send.textContent = "Требуется настройка";
       }
       send.disabled = busy || sent || needsSetup;

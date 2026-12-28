@@ -1421,3 +1421,16 @@ dialog.tm-wizard {
   color: white;
   line-height: 1.4;
 }
+.tm-dialog .tm-setup-only {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 18px;
+  overflow: auto;
+  line-height: 1.45;
+}
+.tm-dialog .tm-setup-only .tm-x {
+  flex: 0 0 44px;
+  height: 44px;
+  margin: 0;
+}
