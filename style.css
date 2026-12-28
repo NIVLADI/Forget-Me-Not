@@ -1313,13 +1313,14 @@ dialog.tm-help-dialog::backdrop {background:#080d18bb;}
 .tm-help-header h2 {margin:0;font-size:1.15em;line-height:1.3;}
 .tm-settings .tm-help-header .tm-action {margin:0;min-width:38px;min-height:38px;padding:0 8px;font-size:22px;}
 .tm-help-content {overflow:auto;padding:12px 20px 20px;overscroll-behavior:contain;}
-.tm-help-content ol {margin:0;padding-left:1.45em;}
-.tm-help-content li {padding:8px 0 10px 4px;line-height:1.45;}
-.tm-help-content li::marker {color:#b9d1ed;font-weight:700;}
-.tm-help-content li strong {display:block;margin-bottom:3px;}
-.tm-help-content li p {margin:0;}
-.tm-help-content a {display:inline-block;margin-top:5px;color:#c9dcff;text-decoration:underline;}
-.tm-help-warning {margin:12px 0 0;padding:12px;border:1px solid #f0c98c88;border-radius:10px;background:#d9aa641c;line-height:1.45;}
+.tm-help-dialog[open] {background:linear-gradient(150deg,#304e72,#162740 65%);}
+.tm-help-header h2 {padding:10px 0 10px 54px;background:url("themes/forgetmenot.svg") left center/50px auto no-repeat;}
+.tm-help-content details {margin:8px 0;padding:0 12px;border:1px solid #90b5d985;border-radius:12px;background:#10223d66;overflow-wrap:anywhere;}
+.tm-help-content summary {cursor:pointer;padding:13px 0;color:#d9ebff;font-weight:600;}
+.tm-help-content details[open] summary {color:#a7d2ff;}
+.tm-help-content p {margin:0 0 12px;line-height:1.5;}
+.tm-help-content a {display:inline-block;margin-bottom:12px;padding:9px 14px;border-radius:10px;background:#8fc2ff;color:#152743;font-weight:600;}
+.tm-dialog.tm-decor .tm-header .tm-brand-stack .tm-heading {font-size:clamp(16px,5cqw,30px);}
 
 dialog.tm-dialog[data-theme] .tm-scroll > details {
   box-sizing: border-box;
