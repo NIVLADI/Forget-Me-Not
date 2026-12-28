@@ -1501,38 +1501,53 @@ dialog.tm-publication[open] {
 .tm-wordmark[data-theme="sakura"] { --bouquet:url("themes/header/sakura.svg"); --start:#ffe1bc; --end:#ff9fa9; }
 .tm-wordmark[data-theme="dandelion"] { --bouquet:url("themes/header/dandelion.svg"); --start:#fff8ca; --end:#ffc354; }
 .tm-wordmark[data-theme="lily"] { --bouquet:url("themes/header/lily.svg"); --start:#ffffff; --end:#a6dfff; }
-#tm-settings .tm-wordmark {
-  display:inline-flex;
-  align-items:center;
-  gap:6px;
-  min-width:0;
-  height:1.3em;
-  pointer-events:none;
+/* Keep the drawer and its arrow native. Themes often repurpose b::before/after. */
+#tm-settings .inline-drawer-header .tm-wordmark,
+#tm-settings .inline-drawer-header .tm-wordmark > span {
+  all:initial !important;
+  display:block !important;
+  pointer-events:none !important;
+  min-width:0 !important;
 }
-.tm-wordmark::before {
-  content:"";
-  width:46px;
-  height:33px;
-  background:var(--bouquet) center / contain no-repeat;
+#tm-settings .inline-drawer-header .tm-wordmark::before,
+#tm-settings .inline-drawer-header .tm-wordmark::after {
+  content:none !important;
 }
-#tm-settings .tm-wordmark span {
-  padding:0 3px;
-  white-space:nowrap;
-  font:italic 400 clamp(18px,5.9vw,23px)/1.4 "FMN Bonum",serif;
-  letter-spacing:normal;
-  text-shadow:none;
-  background:linear-gradient(105deg,var(--start),var(--end));
-  background-clip:text;
-  -webkit-background-clip:text;
-  color:transparent;
+#tm-settings .inline-drawer-header b.tm-wordmark {
+  display:inline-flex !important;
+  align-self:center !important;
+  align-items:center !important;
+  vertical-align:middle !important;
+  max-width:calc(100% - 32px) !important;
+  gap:4px !important;
+  height:22px !important;
 }
-.tm-wordmark::after {
-  content:"";
-  width:26px;
-  height:24px;
-  background:linear-gradient(75deg,var(--end) 45%,var(--start));
-  mask:url("themes/header/stars.svg") center / contain no-repeat;
+#tm-settings .tm-wordmark > span.tm-bouquet {
+  width:46px !important;
+  flex:0 1 46px !important;
+  min-width:24px !important;
+  height:clamp(25px,8vw,33px) !important;
+  background:var(--bouquet) center / contain no-repeat !important;
+}
+#tm-settings .tm-wordmark > span.tm-brand-name {
+  padding:0 3px !important;
+  white-space:nowrap !important;
+  flex:none !important;
+  font:italic 400 clamp(18px,5.9vw,23px)/1 "FMN Bonum",serif !important;
+  background:linear-gradient(105deg,var(--start),var(--end)) !important;
+  -webkit-background-clip:text !important;
+  background-clip:text !important;
+  color:transparent !important;
+  -webkit-text-fill-color:currentColor !important;
+}
+#tm-settings .tm-wordmark > span.tm-stars {
+  width:26px !important;
+  flex:0 1 26px !important;
+  height:24px !important;
+  background:linear-gradient(75deg,var(--end) 45%,var(--start)) !important;
+  -webkit-mask:url("themes/header/stars.svg") center / contain no-repeat !important;
+  mask:url("themes/header/stars.svg") center / contain no-repeat !important;
 }
 @media (forced-colors:active) {
-  #tm-settings .tm-wordmark span { color:ButtonText; }
+  #tm-settings .tm-wordmark > span.tm-brand-name { color:ButtonText !important; }
 }

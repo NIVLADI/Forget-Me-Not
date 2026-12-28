@@ -911,7 +911,11 @@
     const toggle = el("div", "inline-drawer-toggle inline-drawer-header");
     const brand = el("b", "tm-wordmark");
     brand.dataset.theme = themeName();
-    brand.append(el("span", "", "Forget Me Not"));
+    const bouquet = el("span", "tm-bouquet");
+    const stars = el("span", "tm-stars");
+    bouquet.setAttribute("aria-hidden", "true");
+    stars.setAttribute("aria-hidden", "true");
+    brand.append(bouquet, el("span", "tm-brand-name", "Forget Me Not"), stars);
     toggle.append(
       brand,
       el("div", "inline-drawer-icon fa-solid fa-circle-chevron-down down"),
@@ -959,7 +963,7 @@
     feedbackLink.rel = "noopener noreferrer";
     feedbackLink.title = "Открыть канал автора в Telegram";
     actions.append(helpButton, feedbackLink, resetAll);
-    body.append(sharedSettings, templateSettings(), el("small", "tm-muted", "Версия 0.22.0-beta"), actions);
+    body.append(sharedSettings, templateSettings(), el("small", "tm-muted", "Версия 0.22.1-beta"), actions);
     const wizard = el("dialog", "tm-wizard");
     wizard.setAttribute("aria-label", "Настройка Telegram");
     root.append(wizard);
@@ -1473,7 +1477,7 @@
             const format = address.startsWith("@") ? "@имя" :
               address.startsWith("-") ? "ID с минусом" : "числовой ID без минуса";
             const content = [
-              "Forget Me Not 0.22.0-beta",
+              "Forget Me Not 0.22.1-beta",
               "Этап: " + step,
               "Адрес: " + format,
               "Код Telegram: " + (error?.telegramCode ?? "нет"),

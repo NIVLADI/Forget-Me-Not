@@ -476,7 +476,7 @@ with sync_playwright() as pw:
   if not loc('.tm-appearance').evaluate('e=>e.open'): loc('.tm-appearance summary').click()
   loc('.tm-theme').select_option(name)
   assert loc('.tm-wordmark').get_attribute('data-theme')==name
-  assert 'header/'+name+'.svg' in loc('.tm-wordmark').evaluate("e=>getComputedStyle(e,'::before').backgroundImage")
+  assert 'header/'+name+'.svg' in loc('.tm-bouquet').evaluate("e=>getComputedStyle(e).backgroundImage")
   assert 'selection/'+name+'.svg' in loc('.tm-save').evaluate("e=>getComputedStyle(e,'::before').backgroundImage")
   select()
   page.wait_for_function("()=>document.querySelector('.tm-dialog').dataset.theme===p.tavernMemories.theme")
