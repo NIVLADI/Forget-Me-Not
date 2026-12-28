@@ -22,7 +22,7 @@ with sync_playwright() as pw:
  def mock(route):
   req=route.request
   if '/themes/' in req.url:
-   return route.fulfill(path='themes/'+('mini/' if '/themes/mini/' in req.url else '')+req.url.split('/')[-1],content_type='image/svg+xml')
+   return route.fulfill(path='themes/'+req.url.split('/themes/')[-1].split('?')[0],content_type='image/svg+xml')
   if '/fonts/' in req.url:
    return route.fulfill(path='fonts/'+req.url.split('/')[-1],content_type='font/otf')
   if req.url in ("http://localhost:8000/", "http://vps.test/"):

@@ -78,7 +78,7 @@
     picker.value = themeName();
     picker.onchange = () => {
       save({ theme: picker.value });
-      document.querySelectorAll(".tm-save,.tm-image-action").forEach(button => button.dataset.theme = picker.value);
+      document.querySelectorAll(".tm-save,.tm-image-action,.tm-wordmark").forEach(button => button.dataset.theme = picker.value);
     };
     section.append(picker);
     return section;
@@ -184,6 +184,11 @@
       "Давать 3 секунды на отмену быстрой отправки",
       prefs().quickDelay !== false,
       (quickDelay) => save({ quickDelay }),
+    ));
+    if (!local) behavior.append(check(
+      "Разрешить быструю отправку в каналы",
+      prefs().quickChannels === true,
+      (quickChannels) => save({ quickChannels }),
     ));
     for (const [k, name] of Object.entries(labels)) {
       if (local && !flags.includes(k)) continue;
@@ -542,6 +547,37 @@
     for (let i = open.length - 1; i >= 0; i--) html += tag(open[i])[1];
     return html;
   }
+  async function confirmPublication(chat, subject) {
+    const active = session;
+    const prompt = el("dialog", "tm-help-dialog tm-publication");
+    prompt.setAttribute("aria-label", "Подтверждение публикации");
+    const message = el("p", "", "Проверяем название канала…");
+    const cancel = action("Отмена", () => prompt.close());
+    const publish = action("Опубликовать", () => prompt.close("publish"));
+    publish.disabled = true;
+    const buttons = el("div", "tm-footer");
+    buttons.append(cancel, publish);
+    prompt.append(el("b", "", "📢 Подтверждение публикации"), message, buttons);
+    document.body.append(prompt);
+    const result = new Promise(resolve => {
+      prompt.onclose = () => {
+        prompt.remove();
+        resolve(prompt.returnValue === "publish" && session === active && kindOf(chat) === "channel");
+      };
+    });
+    prompt.showModal();
+    telegram(active, "getChat", { chat_id: chat }).then(info => {
+      if (!prompt.open) return;
+      if (session !== active || String(info.id) !== chat || info.type !== "channel") throw Error();
+      const name = info.title || savedProfiles()[chat];
+      message.textContent = subject + " в канале «" + name + "» и станет доступна подписчикам.";
+      publish.disabled = false;
+    }).catch(() => {
+      message.textContent = "Не удалось проверить канал. Отмени публикацию и проверь подключение.";
+    });
+    return result;
+  }
+
   async function sendTo(chat, topic, payload, images = []) {
     const s = session;
     if (
@@ -810,7 +846,7 @@
       "В «Настройках Telegram» выбери профиль и при необходимости тему. Открой «Предпросмотр» и нажми «Отправить в TG».");
     section("Быстрая отправка",
       "Сначала отправь цитату обычным способом в этом чате. Затем выдели новый отрывок, удерживай цветочек одну секунду и отпусти. Отправится только текст с сохранёнными настройками.",
-      "Чтобы оставить время на отмену, включи «Давать 3 секунды на отмену быстрой отправки» в настройках расширения.");
+      "Для каналов быстрая отправка по умолчанию выключена. Если включить её, удержание цветочка пропустит редактор. Публикацию всё равно нужно подтвердить. Чтобы оставить время на отмену, включи «Давать 3 секунды на отмену быстрой отправки» в настройках расширения.");
     section("Отправка картинок",
       "Нажми цветочек на изображении, чтобы отправить картинку отдельно. Для вложений к цитате открой «Картинки» и выбери до 10 изображений в порядке отправки.",
       "Подпись вмещает до 1024 символов. Для длинного текста выбери «Картинки и цитата отдельно».");
@@ -824,9 +860,17 @@
       "Группа не найдена? Проверь, что бот добавлен в неё. Попробуй ссылку на сообщение. Если не определяется тема, используй /register из раздела «Добавление тем в TG».",
       "Отправка недоступна? Проверь привязку, профиль, тему и наличие текста или выбранной картинки. Если фото не загружается, открой оригинал. Внешний сайт может запрещать загрузку.",
       "Нет цветочка? Выдели текст внутри сообщения. Для изображений проверь настройку «Показывать значок на картинках».");
-    section("Безопасность и хранение токена",
-      "Не пересылай токен и одноразовую ссылку. Используй HTTPS. Лучше создать отдельного бота, чтобы другие сервисы не перехватывали команды.",
-      "«Сохранить токен и подключаться автоматически» в мастере и «Запомнить токен в SillyTavern» в настройках сохраняют токен без шифрования в settings.json. Другие расширения могут его прочитать. Не передавай этот файл и его резервные копии.");
+    const security = section("Безопасность и конфиденциальность", "🪻 Forget Me Not 🪻");
+    const tips = el("ul");
+    for (const tip of [
+      "Рекомендуется создать отдельного Telegram-бота для расширения.",
+      "Не предоставляй боту лишние права администратора.",
+      "Не передавай никому токен бота и резервные копии настроек с сохранённым токеном.",
+      "Расширение не отправляет всю историю переписки автоматически.",
+      "Сообщения, отправленные через Telegram-ботов, не защищены сквозным шифрованием.",
+      "Если токен попал в чужие руки, отзови его через @BotFather и создай новый.",
+    ]) tips.append(el("li", "", tip));
+    security.append(tips, el("p", "", "Не пересылай одноразовую ссылку. Используй HTTPS. При запоминании токен сохраняется без шифрования в settings.json. Другие расширения могут его прочитать."));
     guide.append(header, content);
     return guide;
   }
@@ -865,8 +909,11 @@
     const root = el("div", "inline-drawer tm-settings");
     root.id = "tm-settings";
     const toggle = el("div", "inline-drawer-toggle inline-drawer-header");
+    const brand = el("b", "tm-wordmark");
+    brand.dataset.theme = themeName();
+    brand.append(el("span", "", "Forget Me Not"));
     toggle.append(
-      el("b", "", "🪻 Forget Me Not 🪻 · 0.21.9 beta"),
+      brand,
       el("div", "inline-drawer-icon fa-solid fa-circle-chevron-down down"),
     );
     const body = el("div", "inline-drawer-content");
@@ -897,7 +944,7 @@
       hideFlower();
       imageAction.hidden = true;
       for (const key of Object.keys(prefs())) delete prefs()[key];
-      document.querySelectorAll(".tm-save,.tm-image-action").forEach(button => button.dataset.theme = "forgetmenot");
+      document.querySelectorAll(".tm-save,.tm-image-action,.tm-wordmark").forEach(button => button.dataset.theme = "forgetmenot");
       ctx().saveSettingsDebounced();
       root.remove();
       settings();
@@ -906,8 +953,13 @@
     const actions = el("div", "tm-settings-actions");
     const helpButton = action("Справка", () => help.showModal());
     helpButton.classList.add("tm-help-open");
-    actions.append(helpButton, resetAll);
-    body.append(sharedSettings, actions, templateSettings());
+    const feedbackLink = el("a", "menu_button tm-action tm-feedback", "Обратная связь ↗");
+    feedbackLink.href = "https://t.me/nivladish";
+    feedbackLink.target = "_blank";
+    feedbackLink.rel = "noopener noreferrer";
+    feedbackLink.title = "Открыть канал автора в Telegram";
+    actions.append(helpButton, feedbackLink, resetAll);
+    body.append(sharedSettings, templateSettings(), el("small", "tm-muted", "Версия 0.22.0-beta"), actions);
     const wizard = el("dialog", "tm-wizard");
     wizard.setAttribute("aria-label", "Настройка Telegram");
     root.append(wizard);
@@ -1148,7 +1200,7 @@
         if (kindOf(id)==="channel") page.append(text("✓ Права на публикацию проверены. Тест необязателен. Подписчики увидят тестовое сообщение."));
         page.append(action("Отправить тест",run(async valid=>{
           if (isForum(id) && !picker.value) fail("Сначала выбери тему.");
-          if (kindOf(id)==="channel" && !confirm("Опубликовать тест в канале? Его увидят подписчики.")) return;
+          if (kindOf(id)==="channel" && !(await confirmPublication(id, "Тестовая запись будет опубликована"))) return;
           await sendTo(id,picker.value,connectionTest());
           if(valid()) message.textContent="✓ Тест отправлен";
         })),
@@ -1421,7 +1473,7 @@
             const format = address.startsWith("@") ? "@имя" :
               address.startsWith("-") ? "ID с минусом" : "числовой ID без минуса";
             const content = [
-              "Forget Me Not 0.21.9-beta",
+              "Forget Me Not 0.22.0-beta",
               "Этап: " + step,
               "Адрес: " + format,
               "Код Telegram: " + (error?.telegramCode ?? "нет"),
@@ -1670,7 +1722,7 @@
               status.textContent = "Сначала выберите тему";
               return;
             }
-            if (kindOf(selected) === "channel" && !confirm("Опубликовать тест в канале? Его увидят подписчики.")) return;
+            if (kindOf(selected) === "channel" && !(await confirmPublication(selected, "Тестовая запись будет опубликована"))) return;
             await sendTo(selected, list.value, connectionTest());
             status.textContent = "Тест отправлен";
           }),
@@ -2778,12 +2830,126 @@
       } catch { return []; }
     });
   }
+  // Rebuild only the orientation field. Never copy the EXIF directory or thumbnail.
+  function orientationOnly(data) {
+    const prefix = String.fromCharCode(...data.subarray(0, 6)) === "Exif\0\0" ? 6 : 0;
+    if (data.length < prefix + 8) return null;
+    const view = new DataView(data.buffer, data.byteOffset + prefix, data.length - prefix);
+    const le = view.getUint16(0) === 0x4949;
+    if (view.getUint16(2, le) !== 42) return null;
+    const start = view.getUint32(4, le);
+    if (start + 2 > view.byteLength) return null;
+    const count = view.getUint16(start, le);
+    for (let i = 0, p = start + 2; i < count && p + 12 <= view.byteLength; i++, p += 12) {
+      if (view.getUint16(p, le) !== 274 || view.getUint16(p + 2, le) !== 3) continue;
+      const n = view.getUint16(p + 8, le);
+      if (n >= 2 && n <= 8)
+        return Uint8Array.of(73,73,42,0,8,0,0,0,1,0,18,1,3,0,1,0,0,0,n,0,0,0,0,0,0,0);
+    }
+    return null;
+  }
+
+  function pngOrientation(tiff) {
+    const chunk = new Uint8Array(12 + tiff.length);
+    const view = new DataView(chunk.buffer);
+    view.setUint32(0, tiff.length);
+    chunk.set([101,88,73,102], 4); // eXIf
+    chunk.set(tiff, 8);
+    let crc = -1;
+    for (const byte of chunk.subarray(4, -4)) {
+      crc ^= byte;
+      for (let i = 0; i < 8; i++) crc = (crc >>> 1) ^ ((crc & 1) ? 0xedb88320 : 0);
+    }
+    view.setUint32(chunk.length - 4, ~crc);
+    return chunk;
+  }
+
+  async function cleanPhoto(blob) {
+    const bytes = new Uint8Array(await blob.arrayBuffer());
+    const view = new DataView(bytes.buffer);
+    const tag = p => String.fromCharCode(...bytes.subarray(p, p + 4));
+    const parts = [];
+    let last = 0;
+    function replace(start, end, value) {
+      if (start > last) parts.push(blob.slice(last, start));
+      if (value) parts.push(value);
+      last = end;
+    }
+    function finish(end) {
+      if (!last && end === blob.size) return blob;
+      if (last < end) parts.push(blob.slice(last, end));
+      return new Blob(parts, {type: blob.type});
+    }
+    if (blob.type === "image/jpeg" && view.getUint16(0) === 0xffd8) {
+      // Scan through all scans of progressive JPEGs, skipping escaped FF bytes.
+      for (let p = 2; p < bytes.length;) {
+        const start = bytes.indexOf(255, p);
+        if (start < 0) break;
+        p = start + 1;
+        while (bytes[p] === 255) p++;
+        const marker = bytes[p++];
+        if (marker === 217) return finish(p);
+        if (marker === 0 || marker === 1 || (marker >= 208 && marker <= 215)) continue;
+        const end = p + view.getUint16(p);
+        if (end < p + 2 || end > bytes.length) break;
+        // Keep colour transforms and profiles, drop comments, thumbnails, IPTC and XMP.
+        const keep = (marker === 226 && tag(p + 2) === "ICC_") ||
+          (marker === 238 && tag(p + 2) === "Adob" && end === p + 14) ||
+          (marker === 224 && tag(p + 2) === "JFIF" && end === p + 16);
+        if (!keep && (marker === 254 || (marker >= 224 && marker <= 239))) {
+          const tiff = marker === 225 && tag(p + 2) === "Exif" && orientationOnly(bytes.subarray(p + 2, end));
+          replace(start, end, tiff && Uint8Array.of(255,225,0,34,69,120,105,102,0,0,...tiff));
+        }
+        p = end;
+      }
+    } else if (blob.type === "image/png" && tag(0) === "\x89PNG") {
+      for (let p = 8; p + 12 <= bytes.length;) {
+        const end = p + 12 + view.getUint32(p);
+        if (end > bytes.length) break;
+        const kind = tag(p + 4);
+        if (kind === "IEND" && end === p + 12) return finish(end);
+        if (kind === "eXIf") {
+          const tiff = orientationOnly(bytes.subarray(p + 8, end - 4));
+          replace(p, end, tiff && pngOrientation(tiff));
+        } else if (["tEXt","iTXt","zTXt","tIME"].includes(kind)) replace(p, end);
+        p = end;
+      }
+    } else if (blob.type === "image/webp" && tag(0) === "RIFF" && tag(8) === "WEBP") {
+      const limit = view.getUint32(4, true) + 8;
+      if (limit > bytes.length || limit < 20) throw Error("image");
+      const header = bytes.slice(0, 12);
+      replace(0, 12, header);
+      let flags, oriented = false;
+      for (let p = 12; p < limit;) {
+        const kind = tag(p);
+        const size = view.getUint32(p + 4, true);
+        const end = p + 8 + size + (size % 2);
+        if (end > limit) throw Error("image");
+        if (kind === "VP8X" && size === 10) {
+          flags = Uint8Array.of(bytes[p + 8] & ~12);
+          replace(p + 8, p + 9, flags);
+        } else if (kind === "EXIF") {
+          const tiff = orientationOnly(bytes.subarray(p + 8, p + 8 + size));
+          if (tiff) oriented = true;
+          replace(p, end, tiff && Uint8Array.of(69,88,73,70,tiff.length,0,0,0,...tiff));
+        } else if (kind === "XMP ") replace(p, end);
+        p = end;
+      }
+      if (oriented && flags) flags[0] |= 8;
+      if (last < limit) parts.push(blob.slice(last, limit));
+      const size = parts.reduce((sum, part) => sum + (part.size ?? part.length), 0);
+      new DataView(header.buffer).setUint32(4, size - 8, true);
+      return new Blob(parts, {type: blob.type});
+    }
+    throw Error("image");
+  }
+
   async function imageBlob(url) {
     const response = await fetch(url, { credentials: new URL(url).origin === location.origin ? "same-origin" : "omit", referrerPolicy: "no-referrer", signal: AbortSignal.timeout(20000) });
     if (!response.ok) throw Error("image");
     const blob = await response.blob();
     if (!/^image\/(jpeg|png|webp)$/.test(blob.type)) throw Error("image");
-    if (blob.size <= 10 * 1024 * 1024) return {blob, compressed: false};
+    if (blob.size <= 10 * 1024 * 1024) return {blob: await cleanPhoto(blob), compressed: false};
     let bitmap;
     try {
       bitmap = await createImageBitmap(blob);
@@ -2904,6 +3070,7 @@
       return picker;
     }
     const profile = storyProfiles(story ? route()?.chat : quoteProfile());
+    if (kindOf(profile.value) === "channel" && prefs().quickChannels !== true) fast = false;
     const selectedImages = [];
     const sentImageKey = story ? story + ":" + id : null;
     const confirmedImages = new Set(sentImageKey ? prefs().sentImages?.[sentImageKey] || [] : []);
@@ -3281,6 +3448,14 @@
         )
       )
         return;
+      if (kindOf(chat) === "channel") {
+        busy = true;
+        const confirmed = await confirmPublication(chat, onlyImages()
+          ? "Публикация с изображениями появится" : "Цитата будет опубликована");
+        busy = false;
+        if (!confirmed && dialog.classList.contains("tm-fast")) dialog.close();
+        if (!confirmed || !dialog.open || profile.value !== chat || storyKey(ctx()) !== story || !configured(chat)) return;
+      }
       busy = true;
       refresh();
       delete status.dataset.hint;
@@ -3667,6 +3842,7 @@
     if (anchor) observer.observe(anchor);
     window.addEventListener("resize", positionNotice);
     dialog.show();
+    const channelQuick = kindOf(profile.value) === "channel";
     try {
       if (prefs().quickDelay !== false) {
         busy = true;
@@ -3678,6 +3854,7 @@
         }
         status.replaceChildren();
       }
+      if (channelQuick && prefs().quickChannels !== true) return;
       await send.onclick();
     } finally {
       observer.disconnect();

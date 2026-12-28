@@ -15,7 +15,7 @@ with sync_playwright() as pw:
  def mock(route):
   req=route.request
   if '/themes/' in req.url:
-   return route.fulfill(path='themes/'+('mini/' if '/themes/mini/' in req.url else '')+req.url.split('/')[-1],content_type='image/svg+xml')
+   return route.fulfill(path='themes/'+req.url.split('/themes/')[-1].split('?')[0],content_type='image/svg+xml')
   if '/fonts/' in req.url:
    return route.fulfill(path='fonts/'+req.url.split('/')[-1],content_type='font/otf')
   if req.url in ("http://localhost:8000/", "http://vps.test/"):
@@ -241,9 +241,8 @@ with sync_playwright() as pw:
  loc('#tm-settings .tm-profile').select_option('-10002')
  connect()
  select()
- profile.select_option('-10003')
- assert loc('.tm-dialog .tm-primary').is_disabled()
- press('Отмена')
+ assert loc('.tm-setup-only').is_visible() and not loc('.tm-dialog .tm-send').count()
+ loc('.tm-setup-only .tm-x').click()
  loc('#tm-settings .tm-profile').select_option('-10003')
  page.once('dialog',lambda dialog:dialog.accept())
  press('Удалить')
@@ -262,8 +261,8 @@ with sync_playwright() as pw:
   page.get_by_text('✓ Подключено',exact=False).wait_for()
   assert loc('#tm-settings .tm-profile').input_value()==cid
   assert not loc('#tm-settings .tm-command').count()
-  if cid in ('-10004','-10005'): page.once('dialog',lambda d:d.accept())
   press('Отправить тест в Telegram')
+  if cid in ('-10004','-10005'): press('Опубликовать')
   page.get_by_text('Тест отправлен').wait_for()
   d=sent.pop()
   assert d['chat_id']==cid and 'message_thread_id' not in d
@@ -275,7 +274,12 @@ with sync_playwright() as pw:
   topic.select_option('9')
   profile.select_option(cid)
   assert not topic.is_visible()
-  d=send()
+  if cid in ('-10004','-10005'):
+   press('Отправить в TG')
+   press('Опубликовать')
+   loc('.tm-dialog[open]').wait_for(state='hidden')
+   d=sent.pop()
+  else: d=send()
   assert d['chat_id']==cid and 'message_thread_id' not in d
  assert sum(u.endswith('/getUpdates') for u in requests)==before
  create('-10006')
@@ -471,6 +475,9 @@ with sync_playwright() as pw:
   page.set_viewport_size({'width':w,'height':650})
   if not loc('.tm-appearance').evaluate('e=>e.open'): loc('.tm-appearance summary').click()
   loc('.tm-theme').select_option(name)
+  assert loc('.tm-wordmark').get_attribute('data-theme')==name
+  assert 'header/'+name+'.svg' in loc('.tm-wordmark').evaluate("e=>getComputedStyle(e,'::before').backgroundImage")
+  assert 'selection/'+name+'.svg' in loc('.tm-save').evaluate("e=>getComputedStyle(e,'::before').backgroundImage")
   select()
   page.wait_for_function("()=>document.querySelector('.tm-dialog').dataset.theme===p.tavernMemories.theme")
   assert loc('.tm-heading').evaluate("e=>Math.abs(e.getBoundingClientRect().left+e.offsetWidth/2-innerWidth/2)<2")
@@ -576,7 +583,7 @@ with sync_playwright() as pw:
  page.set_viewport_size({'width':350,'height':750})
  connect()
  loc('.tm-templates summary').click()
- assert loc('.tm-shared').evaluate('e=>e.nextElementSibling.classList.contains("tm-settings-actions") && e.nextElementSibling.nextElementSibling.classList.contains("tm-templates") && e.children[0].classList.contains("tm-account") && e.children[1].classList.contains("tm-connection") && e.children[2].classList.contains("tm-appearance") && e.children[3].classList.contains("tm-behavior") && e.children[4].classList.contains("tm-options")')
+ assert loc('.tm-shared').evaluate('e=>e.nextElementSibling.classList.contains("tm-templates") && e.parentElement.lastElementChild.classList.contains("tm-settings-actions") && e.children[0].classList.contains("tm-account") && e.children[1].classList.contains("tm-connection") && e.children[2].classList.contains("tm-appearance") && e.children[3].classList.contains("tm-behavior") && e.children[4].classList.contains("tm-options")')
  assert loc('.tm-templates .tm-trow').count()==4
  assert not loc('.tm-templates').get_by_text('Копия',exact=True).count()
  for view in loc('.tm-view').all():
