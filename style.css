@@ -1320,7 +1320,6 @@ dialog.tm-help-dialog::backdrop {background:#080d18bb;}
 .tm-help-content details[open] summary {color:#a7d2ff;}
 .tm-help-content p {margin:0 0 12px;line-height:1.5;}
 .tm-help-content a {display:inline-block;margin-bottom:12px;padding:9px 14px;border-radius:10px;background:#8fc2ff;color:#152743;font-weight:600;}
-.tm-dialog.tm-decor .tm-header .tm-brand-stack .tm-heading {font-size:clamp(16px,5cqw,30px);}
 
 dialog.tm-dialog[data-theme] .tm-scroll > details {
   box-sizing: border-box;

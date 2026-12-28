@@ -861,7 +861,7 @@
     root.id = "tm-settings";
     const toggle = el("div", "inline-drawer-toggle inline-drawer-header");
     toggle.append(
-      el("b", "", "🪻 Forget Me Not 🪻 · 0.21.4 beta"),
+      el("b", "", "🪻 Forget Me Not 🪻 · 0.21.5 beta"),
       el("div", "inline-drawer-icon fa-solid fa-circle-chevron-down down"),
     );
     const body = el("div", "inline-drawer-content");
@@ -885,7 +885,7 @@
     const account = el("div", "tm-account");
     sharedSettings.append(account, connection, appearance(), options());
     const resetAll = action("Сбросить всё", () => {
-      if (!window.confirm("Удалить все настройки 🪻 Forget Me Not 🪻: токен бота, привязку Telegram, профили, темы, шаблоны и историю отправок? Уже отправленные сообщения в Telegram останутся.")) return;
+      if (!window.confirm("Удалить все настройки Forget Me Not: токен бота, привязку Telegram, профили, темы, шаблоны и историю отправок? Уже отправленные сообщения в Telegram останутся.")) return;
       session = null;
       trash.clear();
       saved = null;
@@ -1014,7 +1014,7 @@
         page.append(action("Назад", bot));
       }
       function instructions(back) {
-        stage(5, "Как пользоваться 🪻 Forget Me Not 🪻",
+        stage(5, "Как пользоваться Forget Me Not",
           el("b", "", "🪻 Сохранение цитаты"),
           text("Выдели отрывок и нажми на цветочек. Проверь текст, выбери профиль и при необходимости тему в TG. Нажми «Отправить в TG»."),
           el("b", "", "⚡ Быстрая отправка"),
@@ -1150,7 +1150,7 @@
       account.replaceChildren();
       if (!restoring) {
         const count = Object.keys(savedProfiles()).length;
-        if (!count) account.append(el("b","","Добро пожаловать в 🪻 Forget Me Not 🪻!"), el("p","","Сохраняй цитаты и картинки в Telegram. Подключим бота за пять шагов."));
+        if (!count) account.append(el("b","","Добро пожаловать в Forget Me Not!"), el("p","","Сохраняй цитаты и картинки в Telegram. Подключим бота за пять шагов."));
         account.append(action(prefs().setupReview && savedProfiles()[prefs().setupReview.chat] ? "Продолжить настройку" : count && owner() ? "＋ Добавить профиль" : "Начать настройку", () => setup()));
         connection.firstElementChild.textContent = "Профили Telegram · " + count + " · Настройки подключения";
       }
@@ -1404,7 +1404,7 @@
             const format = address.startsWith("@") ? "@имя" :
               address.startsWith("-") ? "ID с минусом" : "числовой ID без минуса";
             const content = [
-              "🪻 Forget Me Not 🪻 0.21.4-beta",
+              "Forget Me Not 0.21.5-beta",
               "Этап: " + step,
               "Адрес: " + format,
               "Код Telegram: " + (error?.telegramCode ?? "нет"),
@@ -3032,7 +3032,7 @@
       x.setAttribute("aria-label", "Закрыть");
       controls.append(x);
       const brand = el("div", "tm-brand-stack");
-      brand.append(el("b", "tm-heading", "🪻 Forget Me Not 🪻"));
+      brand.append(el("b", "tm-heading", "Forget Me Not"));
       header.append(brand, controls);
     }
     paintHeader();

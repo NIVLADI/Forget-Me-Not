@@ -1,11 +1,11 @@
 {
-  "display_name": "🪻 Forget Me Not 🪻 by NVLD",
+  "display_name": "🪻Forget Me Not🪻 by NVLD",
   "loading_order": 100,
   "requires": [],
   "optional": [],
   "js": "index.js",
   "css": "style.css",
   "author": "NIVLADI",
-  "version": "0.21.4-beta",
+  "version": "0.21.5-beta",
   "homePage": "https://github.com/NIVLADI/Forget-Me-Not"
 }
