@@ -866,7 +866,7 @@
     root.id = "tm-settings";
     const toggle = el("div", "inline-drawer-toggle inline-drawer-header");
     toggle.append(
-      el("b", "", "🪻 Forget Me Not 🪻 · 0.21.7 beta"),
+      el("b", "", "🪻 Forget Me Not 🪻 · 0.21.8 beta"),
       el("div", "inline-drawer-icon fa-solid fa-circle-chevron-down down"),
     );
     const body = el("div", "inline-drawer-content");
@@ -939,14 +939,22 @@
         wizard.scrollTop = 0;
       }
       const fail = reason => { throw new SetupError(reason); };
-      function run(fn) {
-        return async () => {
+      function run(fn, busyLabel) {
+        return async event => {
+          const button = event.currentTarget;
+          const label = button.textContent;
           const active = session;
           const valid = () => wizard.open && session === active && page.isConnected;
           const buttons = [...page.querySelectorAll("button")];
           buttons.forEach(b => b.disabled = true);
-          message.classList.add("tm-checking");
-          message.textContent = "Проверяем…";
+          if (busyLabel) {
+            message.textContent = "";
+            button.textContent = busyLabel;
+            button.setAttribute("aria-busy", "true");
+          } else {
+            message.classList.add("tm-checking");
+            message.textContent = "Проверяем…";
+          }
           try {
             await fn(valid);
             if (message.textContent === "Проверяем…") message.textContent = "";
@@ -956,6 +964,10 @@
               e.telegramCode === 403 || e.telegramReason === "chat not found" ? "У бота нет доступа к чату. Проверь адрес и добавь бота в чат." :
               "Не удалось подключиться. Проверь токен, адрес, доступ бота к чату и соединение.";
           } finally {
+            if (busyLabel) {
+              button.textContent = label;
+              button.removeAttribute("aria-busy");
+            }
             message.classList.remove("tm-checking");
             buttons.forEach(b => b.disabled = false);
           }
@@ -1091,7 +1103,7 @@
           draw(id);
           review(id,topic);
         }
-        page.append(primary(existing ? "Добавить тему" : "Проверить подключение",run(valid => connectTo(personal ? owner() : address.value.trim(),valid))));
+        page.append(primary(existing ? "Добавить тему" : "Проверить подключение",run(valid => connectTo(personal ? owner() : address.value.trim(),valid), existing ? null : "Проверяем подключение")));
         if (!channel && !personal && !existing) {
           const code = "fm_" + Array.from(crypto.getRandomValues(new Uint8Array(16)), x => x.toString(16).padStart(2,"0")).join("");
           const auto = tip("Подключить группу автоматически", "Выбери группу в Telegram и подтверди добавление бота. Затем вернись и нажми кнопку проверки. В группе появится команда запуска.");
@@ -1409,7 +1421,7 @@
             const format = address.startsWith("@") ? "@имя" :
               address.startsWith("-") ? "ID с минусом" : "числовой ID без минуса";
             const content = [
-              "Forget Me Not 0.21.7-beta",
+              "Forget Me Not 0.21.8-beta",
               "Этап: " + step,
               "Адрес: " + format,
               "Код Telegram: " + (error?.telegramCode ?? "нет"),
