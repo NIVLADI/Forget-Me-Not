@@ -941,10 +941,20 @@ with sync_playwright() as pw:
  page.once('dialog',lambda d:d.accept())
  hit('Проверить привязку')
  hit('Далее')
+ assert not w.get_by_text('Завершить подключение').count()
  hit('🗂 Группа с темами')
  w.locator('input').nth(1).fill('https://t.me/c/123/5/42')
  w.locator('input').last.fill('Rose')
  hit('Проверить подключение')
+ hit('Отправить тест')
+ w.get_by_text('✓ Тест отправлен').wait_for()
+ test=sent.pop()
+ assert test['text']=='🪻 Forget Me Not 🪻\nСоединение установлено!\n\nSome moments deserve forever'
+ assert test['entities']==[dict(type='italic',offset=len(test['text'].split('Some')[0].encode('utf-16-le'))//2,length=28)]
+ hit('Назад')
+ assert 'Группа с темами  ✓' in w.text_content()
+ hit('Завершить подключение')
+ assert 'ШАГ 5 ИЗ 5' in w.text_content()
  hit('Завершить настройку')
  assert page.evaluate('p.tavernMemories.groups["12@-100123"][0].id')=='5'
  press('＋ Добавить тему по ссылке')
@@ -963,6 +973,7 @@ with sync_playwright() as pw:
  hit('📢 Канал')
  w.locator('input').last.fill('@public')
  hit('Проверить подключение')
+ hit('Далее')
  hit('Завершить настройку')
  assert len(sent)==before and not errors and len(page.evaluate('p.tavernMemories.profiles'))==2
  data=page.evaluate('p.tavernMemories')
@@ -972,16 +983,19 @@ with sync_playwright() as pw:
  assert page.evaluate('p.tavernMemories.profiles')==data['profiles']
  connect()
  press('＋ Добавить профиль')
+ assert w.locator('button').filter(has_text='✓').count()==2
  hit('💬 Обычная группа')
  w.locator('summary').last.click()
  code=w.locator('a').get_attribute('href').split('startgroup=')[1]
  updates.append({'message':{'from':{'id':245,'is_bot':False},'chat':{'type':'group','id':-23},'text':'/start@ExampleBot '+code}})
  hit('Найти группу')
+ hit('Далее')
  hit('Завершить настройку')
  assert page.evaluate('p.tavernMemories.chat')=='-23'
  press('＋ Добавить профиль')
  hit('👤 Личный диалог с ботом')
  hit('Проверить подключение')
+ hit('Далее')
  hit('Завершить настройку')
  assert page.evaluate('p.tavernMemories.chat')=='245'
  assert len(sent)==before and not errors

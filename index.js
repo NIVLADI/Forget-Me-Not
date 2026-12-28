@@ -804,6 +804,17 @@
         (topic != null && (!/^[1-9]\d*$/.test(topic) || Number(topic)>2147483647))) return null;
     return {chat,topic};
   }
+  function verifiedProfiles(id) {
+    const bots = prefs().profileBots || {};
+    return {...bots, [id]: [...new Set([...(bots[id] || []), session.bot.id])]};
+  }
+  function connectionTest() {
+    const intro = "🪻 Forget Me Not 🪻\nСоединение установлено!\n\n";
+    const signature = "Some moments deserve forever";
+    return {text: intro + signature, entities: [
+      {type: "italic", offset: intro.length, length: signature.length},
+    ]};
+  }
   function settings() {
     const host =
       document.querySelector("#extensions_settings2") ||
@@ -816,7 +827,7 @@
     root.id = "tm-settings";
     const toggle = el("div", "inline-drawer-toggle inline-drawer-header");
     toggle.append(
-      el("b", "", "🪻 Forget Me Not 🪻 · 0.21.1 beta"),
+      el("b", "", "🪻 Forget Me Not 🪻 · 0.21.2 beta"),
       el("div", "inline-drawer-icon fa-solid fa-circle-chevron-down down"),
     );
     const body = el("div", "inline-drawer-content");
@@ -884,7 +895,7 @@
       };
       function stage(n, title, ...items) {
         message.textContent = "";
-        page.replaceChildren(el("small", "", "ШАГ " + n + " ИЗ 4   " + "● ".repeat(n) + "○ ".repeat(4-n)),
+        page.replaceChildren(el("small", "", "ШАГ " + n + " ИЗ 5   " + "● ".repeat(n) + "○ ".repeat(5-n)),
           el("h2", "", title), ...items);
         wizard.scrollTop = 0;
       }
@@ -895,6 +906,7 @@
           const valid = () => wizard.open && session === active && page.isConnected;
           const buttons = [...page.querySelectorAll("button")];
           buttons.forEach(b => b.disabled = true);
+          message.classList.add("tm-checking");
           message.textContent = "Проверяем…";
           try {
             await fn(valid);
@@ -905,6 +917,7 @@
               e.telegramCode === 403 || e.telegramReason === "chat not found" ? "У бота нет доступа к чату. Проверь адрес и добавь бота в чат." :
               "Не удалось подключиться. Проверь токен, адрес, доступ бота к чату и соединение.";
           } finally {
+            message.classList.remove("tm-checking");
             buttons.forEach(b => b.disabled = false);
           }
         };
@@ -966,9 +979,32 @@
         }
         page.append(action("Назад", bot));
       }
+      function instructions(back) {
+        stage(5, "Как пользоваться Forget Me Not",
+          el("b", "", "🪻 Сохранение цитаты"),
+          text("Выдели отрывок и нажми на цветочек. Проверь текст, выбери профиль и при необходимости тему в TG. Нажми «Отправить в TG»."),
+          el("b", "", "⚡ Быстрая отправка"),
+          text("После первой обычной отправки в этом чате выдели новый отрывок, удерживай цветочек одну секунду и отпусти. Отправится только текст с сохранёнными настройками."),
+          el("b", "", "🖼 Отправка картинок"),
+          text("Нажми на цветочек на картинке, чтобы отправить её отдельно. Чтобы добавить изображения к цитате, открой «Картинки» и выбери их в порядке отправки."),
+          primary("Завершить настройку", () => {
+            save({setupReview:null});
+            wizard.close();
+            draw();
+          }), action("Назад", back));
+      }
       function chooseKind() {
+        existing = "";
+        const ready = new Set(Object.keys(savedProfiles()).filter(id =>
+          !pending(id) && allowed(id) &&
+          (!isForum(id) || topicsOf(sessionKey(id)).length) &&
+          (prefs().profileBots?.[id]?.includes(session.bot.id) ||
+            (!prefs().profileBots?.[id] && (id === checkpoint() || id === prefs().quoteProfiles?.[session.bot.id] ||
+              isForum(id) || kindOf(id) === "private" || Object.keys(prefs().telegramOwners || {}).length === 1)))
+        ).map(kindOf));
         stage(3, "Куда сохранять воспоминания?", text("Для каждого чата можно создать отдельный профиль."),
-          ...["private","group","forum","channel"].map(k => action(kinds[k], () => destination(k))),
+          ...["private","group","forum","channel"].map(k => action(kinds[k] + (ready.has(k) ? "  ✓" : ""), () => destination(k))),
+          ...(ready.size ? [primary("Завершить подключение", () => instructions(chooseKind))] : []),
           action("Назад", bind));
       }
       function destination(kind) {
@@ -1011,7 +1047,7 @@
             storeTopics(key,[...list,{id:topic,name:title.value.trim()}]);
           }
           const label = savedProfiles()[id] || name.value.trim() || chat.title || chat.first_name || id;
-          save({profiles:{...savedProfiles(),[id]:label}, chatTypes:{...prefs().chatTypes,[id]:kind},
+          save({profileBots:verifiedProfiles(id), profiles:{...savedProfiles(),[id]:label}, chatTypes:{...prefs().chatTypes,[id]:kind},
             ...(existing ? {} : selectDestination(id)), setupReview:{bot:session.bot.id, chat:id}});
           draw(id);
           review(id,topic);
@@ -1045,7 +1081,7 @@
         if (isForum(id)) {
           topicsFor(picker,id);
           if (topic) picker.value=topic;
-          page.append(field("Тема в TG",picker),action("＋ Добавить тему",()=>{existing=id;destination("forum");}));
+          page.append(field("Тема в TG",picker),text("Можно сразу подключить несколько тем. Для каждой нажми «＋ Добавить тему», вставь ссылку на сообщение из этой темы и укажи название."),action("＋ Добавить тему",()=>{existing=id;destination("forum");}));
           const fallback = tip("Если в ссылке нет номера темы", "Отправь команду в нужной теме от привязанного аккаунта. Замени «Название» своим текстом. Затем нажми «Получить темы в TG». Команду увидят участники группы.");
           const command = el("code","tm-command","/register@"+session.bot.username+" Название");
           fallback.append(command, copyCommand(command), action("Получить темы в TG",run(async valid=>{
@@ -1062,10 +1098,11 @@
         page.append(action("Отправить тест",run(async valid=>{
           if (isForum(id) && !picker.value) fail("Сначала выбери тему.");
           if (kindOf(id)==="channel" && !confirm("Опубликовать тест в канале? Его увидят подписчики.")) return;
-          await sendTo(id,picker.value,{text:"🪻 Forget Me Not\nСоединение установлено!\nSome moments deserve forever.",entities:[]});
+          await sendTo(id,picker.value,connectionTest());
           if(valid()) message.textContent="✓ Тест отправлен";
-        })),text("Выдели отрывок и нажми на цветочек. Для быстрой отправки удерживай его после первой обычной отправки."),
-        primary("Завершить настройку",()=>{save({setupReview:null});wizard.close();draw(id);}),
+        })),
+        primary("Далее", () => instructions(() => review(id, picker.value))),
+        action("Назад", chooseKind),
         action("Добавить ещё профиль",()=>{existing="";chooseKind();}));
       }
       const resume = checkpoint();
@@ -1079,7 +1116,7 @@
       account.replaceChildren();
       if (!restoring) {
         const count = Object.keys(savedProfiles()).length;
-        if (!count) account.append(el("b","","Добро пожаловать в Forget Me Not!"), el("p","","Сохраняй цитаты и картинки в Telegram. Подключим бота за четыре шага."));
+        if (!count) account.append(el("b","","Добро пожаловать в Forget Me Not!"), el("p","","Сохраняй цитаты и картинки в Telegram. Подключим бота за пять шагов."));
         account.append(action(prefs().setupReview && savedProfiles()[prefs().setupReview.chat] ? "Продолжить настройку" : count && owner() ? "＋ Добавить профиль" : "Начать настройку", () => setup()));
         connection.firstElementChild.textContent = "Профили Telegram · " + count + " · Настройки подключения";
       }
@@ -1294,6 +1331,7 @@
               return;
             const profiles = { ...savedProfiles() };
             delete profiles[selected];
+            if (prefs().profileBots) delete prefs().profileBots[selected];
             for (const k of trash.keys())
               if (k.endsWith("@" + selected)) trash.delete(k);
             const without = (map) =>
@@ -1332,7 +1370,7 @@
             const format = address.startsWith("@") ? "@имя" :
               address.startsWith("-") ? "ID с минусом" : "числовой ID без минуса";
             const content = [
-              "Forget Me Not 0.21.1-beta",
+              "Forget Me Not 0.21.2-beta",
               "Этап: " + step,
               "Адрес: " + format,
               "Код Telegram: " + (error?.telegramCode ?? "нет"),
@@ -1456,6 +1494,7 @@
             ...(pending(selected) || selected !== id
               ? selectDestination(id)
               : { chat: id }),
+            profileBots: verifiedProfiles(id),
             profiles: { ...profiles, [id]: name },
             chatTypes: { ...chatTypes, [id]: kind },
           });
@@ -1565,13 +1604,7 @@
               return;
             }
             if (kindOf(selected) === "channel" && !confirm("Опубликовать тест в канале? Его увидят подписчики.")) return;
-            await sendTo(selected, list.value, {
-              text: "🪻 Forget Me Not 🪻\nSome moments deserve forever\n• проверка связи •",
-              entities: [
-                {type: "bold", offset: 3, length: 13},
-                {type: "italic", offset: 20, length: 28},
-              ],
-            });
+            await sendTo(selected, list.value, connectionTest());
             status.textContent = "Тест отправлен";
           }),
         ),

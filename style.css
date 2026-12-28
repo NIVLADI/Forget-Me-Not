@@ -1394,7 +1394,7 @@ dialog.tm-wizard {
   background:var(--wizard-hover) !important;
 }
 #tm-settings dialog.tm-wizard button.tm-action:focus-visible {
-  outline:2px solid #ffdc93 !important;
+  outline:2px solid #c3e3ff !important;
   outline-offset:2px;
 }
 #tm-settings dialog.tm-wizard button.tm-action:disabled {
@@ -1402,5 +1402,12 @@ dialog.tm-wizard {
   --wizard-ink:#d5e0ec;
   cursor:wait;
 }
-.tm-wizard .tm-status {color:#ffdfb4;overflow-wrap:anywhere;}
+.tm-wizard .tm-status {color:#c3e3ff;overflow-wrap:anywhere;}
 .tm-wizard .text_pole {width:100%;min-width:0;}
+
+@keyframes tm-checking {
+  50% { opacity: .76; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .tm-wizard .tm-status.tm-checking { animation: tm-checking 1.6s ease-in-out infinite; }
+}
