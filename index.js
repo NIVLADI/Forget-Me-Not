@@ -866,7 +866,7 @@
     root.id = "tm-settings";
     const toggle = el("div", "inline-drawer-toggle inline-drawer-header");
     toggle.append(
-      el("b", "", "🪻 Forget Me Not 🪻 · 0.21.8 beta"),
+      el("b", "", "🪻 Forget Me Not 🪻 · 0.21.9 beta"),
       el("div", "inline-drawer-icon fa-solid fa-circle-chevron-down down"),
     );
     const body = el("div", "inline-drawer-content");
@@ -1421,7 +1421,7 @@
             const format = address.startsWith("@") ? "@имя" :
               address.startsWith("-") ? "ID с минусом" : "числовой ID без минуса";
             const content = [
-              "Forget Me Not 0.21.8-beta",
+              "Forget Me Not 0.21.9-beta",
               "Этап: " + step,
               "Адрес: " + format,
               "Код Telegram: " + (error?.telegramCode ?? "нет"),
@@ -1613,19 +1613,32 @@
       if (forum) {
         topicsFor(list, selected);
         panel.append(action("＋ Добавить тему по ссылке", () => setup(selected)));
+        const command = el("code", "tm-command", "/register@" + session.bot.username + " Название");
+        const feedback = el("span", "tm-muted");
+        feedback.setAttribute("role", "status");
+        const copy = action("Скопировать", async () => {
+          feedback.textContent = "";
+          try {
+            await navigator.clipboard.writeText(command.textContent);
+          } catch {
+            if (!command.isConnected) return;
+            try {
+              const selection = window.getSelection();
+              selection.selectAllChildren(command);
+              if (!document.execCommand("copy")) throw new Error();
+              selection.removeAllRanges();
+            } catch {
+              feedback.textContent = "Не удалось скопировать. Удерживайте команду и выберите «Копировать».";
+              return;
+            }
+          }
+          feedback.textContent = "✓ Команда скопирована";
+        });
+        copy.classList.add("tm-copy-topic");
         panel.append(
-          el(
-            "p",
-            "tm-muted",
-            "Или в нужной теме в группе в TG отправьте команду",
-          ),
-          el(
-            "code",
-            "tm-command",
-            "/register@" + session.bot.username + " Название",
-          ),
-          el("p", "tm-muted", "Вместо «Название» напишите, как вы хотите видеть эту тему в списке расширения. Название в Telegram не изменится. Например, для темы «Мои цитаты» команда будет такой"),
-          el("code", "tm-command", "/register@" + session.bot.username + " Мои цитаты"),
+          el("p", "tm-muted", "Или в нужной теме в группе в TG отправьте команду"),
+          command, copy, feedback,
+          el("p", "tm-muted", "Перед отправкой замените «Название» на имя темы для списка расширения. Название в Telegram не изменится."),
           el("p", "tm-muted", "После отправки команды нажмите «Получить темы в TG»."),
           action(
             "Получить темы в TG",

@@ -1447,3 +1447,4 @@ dialog.tm-wizard {
     animation: tm-connection-check 1.6s ease-in-out infinite;
   }
 }
+#tm-settings button.tm-copy-topic { min-height: 44px; }
