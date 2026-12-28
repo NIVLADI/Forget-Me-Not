@@ -1411,3 +1411,13 @@ dialog.tm-wizard {
 @media (prefers-reduced-motion: no-preference) {
   .tm-wizard .tm-status.tm-checking { animation: tm-checking 1.6s ease-in-out infinite; }
 }
+
+.tm-dialog .tm-setup-hint:not([hidden]) {
+  margin: 8px 0 12px;
+  padding: 12px;
+  border: 1px solid var(--tm-accent);
+  border-radius: 12px;
+  background: #0002;
+  color: white;
+  line-height: 1.4;
+}

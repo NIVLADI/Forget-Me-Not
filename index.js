@@ -373,6 +373,11 @@
     const id = owner();
     return !!id && (String(chat).startsWith("-") || String(chat) === id);
   }
+  function configured(id) {
+    return !!session && !!savedProfiles()[id] && allowed(id) && !pending(id) &&
+      (prefs().profileBots?.[id]?.includes(session.bot.id) ?? true) &&
+      (!isForum(id) || topicsOf(sessionKey(id)).length > 0);
+  }
   function ownerControls(panel, run, redraw) {
     const current = session,
       botId = current.bot.id;
@@ -861,7 +866,7 @@
     root.id = "tm-settings";
     const toggle = el("div", "inline-drawer-toggle inline-drawer-header");
     toggle.append(
-      el("b", "", "🪻 Forget Me Not 🪻 · 0.21.5 beta"),
+      el("b", "", "🪻 Forget Me Not 🪻 · 0.21.6 beta"),
       el("div", "inline-drawer-icon fa-solid fa-circle-chevron-down down"),
     );
     const body = el("div", "inline-drawer-content");
@@ -1404,7 +1409,7 @@
             const format = address.startsWith("@") ? "@имя" :
               address.startsWith("-") ? "ID с минусом" : "числовой ID без минуса";
             const content = [
-              "Forget Me Not 0.21.5-beta",
+              "Forget Me Not 0.21.6-beta",
               "Этап: " + step,
               "Адрес: " + format,
               "Код Telegram: " + (error?.telegramCode ?? "нет"),
@@ -3204,6 +3209,7 @@
     preview.ontoggle = paintPreview;
     const send = action("Отправить в TG", async () => {
       if (send.disabled || busy || sent) return;
+      if (profile.value && !configured(profile.value)) { choose(); return; }
       if (send.getAttribute("aria-disabled") === "true") {
         attempted = true;
         refresh();
@@ -3331,6 +3337,8 @@
       }
     });
     send.classList.add("tm-primary", "tm-send");
+    const setupHint = el("div", "tm-setup-hint");
+    setupHint.setAttribute("role", "status");
     const footer = el("footer", "tm-footer");
     footer.append(close, send);
     const brandCredit = el("a", "tm-brand-credit", "Some moments deserve forever · by NVLD");
@@ -3436,7 +3444,15 @@
           (profile.value && !pending(profile.value) && !ready)) missing.push(gear, status);
       if (ready && isForum(profile.value) && !topic.value) missing.push(topic);
       const invalid = !ready || missing.length > 0;
-      send.disabled = busy || sent;
+      const needsSetup = !Object.keys(savedProfiles()).some(configured);
+      setupHint.hidden = !needsSetup;
+      if (needsSetup) {
+        setupHint.textContent = "Отправка недоступна. Открой список расширений → Forget Me Not и " +
+          (!session && Object.keys(savedProfiles()).length ? "подключи бота в настройках профиля." :
+            "пройди настройку Telegram.");
+        send.textContent = "Требуется настройка";
+      }
+      send.disabled = busy || sent || needsSetup;
       send.setAttribute("aria-disabled", String(invalid || send.disabled));
       if (invalid && !send.disabled) send.textContent = onlyImages() ? "🚫 Отправить картинки в TG" : "🚫 Отправить в TG";
       for (const node of [editor, profile, topic, gear, status, pictures, captionWarning]) {
@@ -3535,7 +3551,7 @@
     formatBlock.querySelector(".tm-format-fields").prepend(templateField);
     formatBlock.append(warning);
     scroll.append(
-      ...fast ? [] : [modes], names, area, count, meter, wholeToggle,
+      setupHint, ...fast ? [] : [modes], names, area, count, meter, wholeToggle,
       noteField, noteHint, pictures, formatBlock, ownCaptionField,
       telegramBlock,
       signatureToggle,
@@ -3556,8 +3572,7 @@
       ready =
         !!session &&
         !!id &&
-        allowed(id) &&
-        !pending(id) &&
+        configured(id) &&
         (!isForum(id) || topicsFor(topic, id) > 0);
       if (story && ready && isForum(id)) {
         const target = route();
@@ -3576,6 +3591,8 @@
               ? "Личные сообщения разрешены только владельцу."
               : pending(id)
                 ? "В настройках профиля нажмите «Подключить / проверить»."
+                : !ready && !isForum(id)
+                  ? "Проверь подключение профиля для текущего бота в списке расширений."
                 : !ready
                   ? "Зарегистрируйте темы этого профиля в настройках."
                   : "";
