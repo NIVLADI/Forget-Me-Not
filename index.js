@@ -827,7 +827,7 @@
     root.id = "tm-settings";
     const toggle = el("div", "inline-drawer-toggle inline-drawer-header");
     toggle.append(
-      el("b", "", "🪻 Forget Me Not 🪻 · 0.21.2 beta"),
+      el("b", "", "🪻 Forget Me Not 🪻 · 0.21.3 beta"),
       el("div", "inline-drawer-icon fa-solid fa-circle-chevron-down down"),
     );
     const body = el("div", "inline-drawer-content");
@@ -1370,7 +1370,7 @@
             const format = address.startsWith("@") ? "@имя" :
               address.startsWith("-") ? "ID с минусом" : "числовой ID без минуса";
             const content = [
-              "Forget Me Not 0.21.2-beta",
+              "Forget Me Not 0.21.3-beta",
               "Этап: " + step,
               "Адрес: " + format,
               "Код Telegram: " + (error?.telegramCode ?? "нет"),
@@ -1566,13 +1566,16 @@
           el(
             "p",
             "tm-muted",
-            "В нужной теме отправьте команду со своим названием",
+            "Или в нужной теме в группе в TG отправьте команду",
           ),
           el(
             "code",
             "tm-command",
             "/register@" + session.bot.username + " Название",
           ),
+          el("p", "tm-muted", "Вместо «Название» напишите, как вы хотите видеть эту тему в списке расширения. Название в Telegram не изменится. Например, для темы «Мои цитаты» команда будет такой"),
+          el("code", "tm-command", "/register@" + session.bot.username + " Мои цитаты"),
+          el("p", "tm-muted", "После отправки команды нажмите «Получить темы в TG»."),
           action(
             "Получить темы в TG",
             run(async () => {
