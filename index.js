@@ -485,6 +485,7 @@
           redraw();
         }),
       );
+      verify.classList.add("tm-next");
       box.replaceChildren(
         link,
         hint,
@@ -815,7 +816,7 @@
     root.id = "tm-settings";
     const toggle = el("div", "inline-drawer-toggle inline-drawer-header");
     toggle.append(
-      el("b", "", "🪻 Forget Me Not 🪻 · 0.21.0 beta"),
+      el("b", "", "🪻 Forget Me Not 🪻 · 0.21.1 beta"),
       el("div", "inline-drawer-icon fa-solid fa-circle-chevron-down down"),
     );
     const body = el("div", "inline-drawer-content");
@@ -919,6 +920,11 @@
           }
         });
       }
+      function primary(label, handler) {
+        const button = action(label, handler);
+        button.classList.add("tm-next");
+        return button;
+      }
       function bot() {
         const token = input();
         token.type = "password";
@@ -930,7 +936,7 @@
         stage(1, "Подключи своего бота", guide, field("Токен бота", token),
           check("Сохранить токен и подключаться автоматически", remember, v => remember = v),
           text("Токен хранится без шифрования в settings.json. Без сохранения после перезагрузки его нужно ввести снова."),
-          action("Подключить бота", run(async valid => {
+          primary("Подключить бота", run(async valid => {
             const candidate = {token:token.value.trim()};
             if (!/^\d+:[\w-]+$/.test(candidate.token)) fail("Скопируй токен целиком, включая цифры перед двоеточием.");
             candidate.bot = await telegram(candidate, "getMe");
@@ -945,7 +951,7 @@
       }
       function bind() {
         stage(2, "Привяжи аккаунт", text("✓ Подключён @" + session.bot.username));
-        if (owner()) page.append(text("✓ Аккаунт Telegram привязан"), action("Далее", chooseKind));
+        if (owner()) page.append(text("✓ Аккаунт Telegram привязан"), primary("Далее", chooseKind));
         else {
           ownerControls(page, run, () => { draw(); bind(); });
           page.querySelector(".tm-owner button").click();
@@ -1010,7 +1016,7 @@
           draw(id);
           review(id,topic);
         }
-        page.append(action(existing ? "Добавить тему" : "Проверить подключение",run(valid => connectTo(personal ? owner() : address.value.trim(),valid))));
+        page.append(primary(existing ? "Добавить тему" : "Проверить подключение",run(valid => connectTo(personal ? owner() : address.value.trim(),valid))));
         if (!channel && !personal && !existing) {
           const code = "fm_" + Array.from(crypto.getRandomValues(new Uint8Array(16)), x => x.toString(16).padStart(2,"0")).join("");
           const auto = tip("Подключить группу автоматически", "Выбери группу в Telegram и подтверди добавление бота. Затем вернись и нажми кнопку проверки. В группе появится команда запуска.");
@@ -1059,7 +1065,7 @@
           await sendTo(id,picker.value,{text:"🪻 Forget Me Not\nСоединение установлено!\nSome moments deserve forever.",entities:[]});
           if(valid()) message.textContent="✓ Тест отправлен";
         })),text("Выдели отрывок и нажми на цветочек. Для быстрой отправки удерживай его после первой обычной отправки."),
-        action("Завершить настройку",()=>{save({setupReview:null});wizard.close();draw(id);}),
+        primary("Завершить настройку",()=>{save({setupReview:null});wizard.close();draw(id);}),
         action("Добавить ещё профиль",()=>{existing="";chooseKind();}));
       }
       const resume = checkpoint();
@@ -1326,7 +1332,7 @@
             const format = address.startsWith("@") ? "@имя" :
               address.startsWith("-") ? "ID с минусом" : "числовой ID без минуса";
             const content = [
-              "Forget Me Not 0.21.0-beta",
+              "Forget Me Not 0.21.1-beta",
               "Этап: " + step,
               "Адрес: " + format,
               "Код Telegram: " + (error?.telegramCode ?? "нет"),

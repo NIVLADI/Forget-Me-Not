@@ -1368,6 +1368,39 @@ dialog.tm-wizard {
 .tm-wizard details {padding:8px 12px;border:1px solid #ffffff47;border-radius:12px;}
 .tm-wizard .tm-action,.tm-wizard .tm-command {display:block;width:100%;margin:5px 0;padding:10px;border-radius:10px;overflow-wrap:anywhere;white-space:normal;}
 .tm-wizard .tm-command {color:#c3e3ff;}
-.tm-wizard .tm-steps > button:first-of-type {background:#c1e0ff;color:#152743;text-shadow:none;font-weight:bold;}
+/* Keep fill and lettering together even under SillyTavern menu_button overrides. */
+#tm-settings dialog.tm-wizard button.tm-action {
+  --wizard-fill:#254363;
+  --wizard-ink:#f5faff;
+  --wizard-hover:#34577c;
+  box-sizing:border-box;
+  min-height:44px;
+  background:var(--wizard-fill) !important;
+  color:var(--wizard-ink) !important;
+  -webkit-text-fill-color:currentColor !important;
+  text-shadow:none !important;
+  filter:none !important;
+  opacity:1 !important;
+  border:1px solid #90b5d9 !important;
+  font-weight:600;
+}
+#tm-settings dialog.tm-wizard button.tm-action.tm-next {
+  --wizard-fill:#8fc2ff;
+  --wizard-ink:#152743;
+  --wizard-hover:#add5ff;
+  font-weight:700;
+}
+#tm-settings dialog.tm-wizard button.tm-action:enabled:hover {
+  background:var(--wizard-hover) !important;
+}
+#tm-settings dialog.tm-wizard button.tm-action:focus-visible {
+  outline:2px solid #ffdc93 !important;
+  outline-offset:2px;
+}
+#tm-settings dialog.tm-wizard button.tm-action:disabled {
+  --wizard-fill:#36475b;
+  --wizard-ink:#d5e0ec;
+  cursor:wait;
+}
 .tm-wizard .tm-status {color:#ffdfb4;overflow-wrap:anywhere;}
 .tm-wizard .text_pole {width:100%;min-width:0;}
