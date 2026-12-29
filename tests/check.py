@@ -588,7 +588,7 @@ with sync_playwright() as pw:
  assert not loc('.tm-templates').get_by_text('Копия',exact=True).count()
  for view in loc('.tm-view').all():
   view.click()
-  assert loc('.tm-example:visible').count()==1 and 'Theo' in loc('.tm-example:visible').inner_text()
+  assert loc('.tm-example:visible').count()==1 and all(name in loc('.tm-example:visible').inner_text() for name in ('Theo','Liana'))
   assert loc('.tm-templates select').input_value()=='classic'
  press('＋ Создать шаблон')
  loc('.tm-templates select').select_option('classic')

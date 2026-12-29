@@ -963,7 +963,7 @@
     feedbackLink.rel = "noopener noreferrer";
     feedbackLink.title = "Открыть канал автора в Telegram";
     actions.append(helpButton, feedbackLink, resetAll);
-    body.append(sharedSettings, templateSettings(), el("small", "tm-muted", "Версия 0.22.1-beta"), actions);
+    body.append(sharedSettings, templateSettings(), el("small", "tm-muted", "Версия 0.22.2-beta"), actions);
     const wizard = el("dialog", "tm-wizard");
     wizard.setAttribute("aria-label", "Настройка Telegram");
     root.append(wizard);
@@ -1477,7 +1477,7 @@
             const format = address.startsWith("@") ? "@имя" :
               address.startsWith("-") ? "ID с минусом" : "числовой ID без минуса";
             const content = [
-              "Forget Me Not 0.22.1-beta",
+              "Forget Me Not 0.22.2-beta",
               "Этап: " + step,
               "Адрес: " + format,
               "Код Telegram: " + (error?.telegramCode ?? "нет"),
@@ -2149,11 +2149,13 @@
             bubble.append(toggle);
           }
         }
+        // The block already ends the line. Keep the payload and entity offsets intact.
+        const skipBreak = previous?.type === "blockquote" && !q && text.startsWith("\n\n", last);
         previous = q;
         const marks = list
           .map((e) => e.type)
           .filter((k) => !blockTypes.includes(k));
-        const n = decorate(el("span", "", text.slice(last, pos)), marks);
+        const n = decorate(el("span", "", text.slice(skipBreak ? last + 1 : last, pos)), marks);
         if (marks.includes("spoiler")) {
           n.tabIndex = 0;
           n.setAttribute("role", "button");
@@ -2193,7 +2195,7 @@
           format: true,
         },
         "Theo",
-        "Taisia",
+        "Liana",
         "15 декабря 2026 г. • 21:54",
         "179",
         "Хочу запомнить эту сцену.",
