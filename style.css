@@ -1016,7 +1016,6 @@ dialog.tm-dialog.tm-fast .tm-status {
 .tm-dialog .tm-brand-stack .tm-heading { font-size:clamp(22px,5.2vw,32px); }
 .tm-dialog .tm-brand-stack::after { margin-top:1px; }
 .tm-dialog .tm-brand-credit { display:block; text-align:center; margin:4px auto 10px; color:var(--tm-accent,#c9adff); opacity:.72; text-decoration:none; font-size:11px; }
-.tm-dialog .tm-brand-credit:hover, .tm-dialog .tm-brand-credit:focus-visible { text-decoration:underline; opacity:1; }
 .tm-dialog.tm-decor .tm-header.tm-config-header { display:flex; padding:6px 10px; min-height:0; justify-content:space-between; align-items:center; }
 .tm-dialog .tm-header.tm-config-header .tm-controls { position:static; }
 .tm-dialog.tm-decor .tm-header:not(.tm-config-header) :is(.tm-x,.tm-gear,.tm-reset) {

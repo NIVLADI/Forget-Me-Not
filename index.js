@@ -963,7 +963,7 @@
     feedbackLink.rel = "noopener noreferrer";
     feedbackLink.title = "Открыть канал автора в Telegram";
     actions.append(helpButton, feedbackLink, resetAll);
-    body.append(sharedSettings, templateSettings(), el("small", "tm-muted", "Версия 0.22.2-beta"), actions);
+    body.append(sharedSettings, templateSettings(), el("small", "tm-muted", "Версия 0.22.3-beta"), actions);
     const wizard = el("dialog", "tm-wizard");
     wizard.setAttribute("aria-label", "Настройка Telegram");
     root.append(wizard);
@@ -1477,7 +1477,7 @@
             const format = address.startsWith("@") ? "@имя" :
               address.startsWith("-") ? "ID с минусом" : "числовой ID без минуса";
             const content = [
-              "Forget Me Not 0.22.2-beta",
+              "Forget Me Not 0.22.3-beta",
               "Этап: " + step,
               "Адрес: " + format,
               "Код Telegram: " + (error?.telegramCode ?? "нет"),
@@ -2596,6 +2596,10 @@
     flower.classList.remove("tm-holding", "tm-armed");
   }
   flower.oncontextmenu = (e) => e.preventDefault();
+  // Opening on pointerup can redirect the synthetic tap to the dialog underneath.
+  flower.addEventListener("touchend", (event) => {
+    if (event.cancelable) event.preventDefault();
+  }, { passive: false });
   flower.onpointerdown = (e) => {
     if (!e.isPrimary || e.button !== 0 || !saved) return;
     e.preventDefault();
@@ -3565,10 +3569,7 @@
     setupHint.setAttribute("role", "status");
     const footer = el("footer", "tm-footer");
     footer.append(close, send);
-    const brandCredit = el("a", "tm-brand-credit", "Some moments deserve forever · by NVLD");
-    brandCredit.href = "https://t.me/nivladish";
-    brandCredit.target = "_blank";
-    brandCredit.rel = "noopener noreferrer";
+    const brandCredit = el("span", "tm-brand-credit", "Some moments deserve forever · by NVLD");
     const charField = field("Бот", author),
       personaField = field("Персона", persona);
     const names = el("div", "tm-names");
