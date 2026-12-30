@@ -820,7 +820,7 @@
       "Подключи бота, привяжи аккаунт, выбери профиль и проверь подключение. Нажми «Далее», прочитай инструкцию и нажми «Завершить настройку».",
       "Случайно нажала «Назад»? На шаге 3 галочки отмечают настроенные типы профилей. Если есть хотя бы одна галочка, нажми «Завершить подключение», чтобы перейти сразу к шагу 5.").open = true;
     const bot = section("Создание и подключение бота",
-      "Отправь /newbot в @BotFather. Задай имя и свободное имя пользователя с окончанием bot. Если бот уже есть, используй его токен.",
+      "Открой @BotFather и нажми Open → Create a New Bot. Если кнопки нет, отправь /newbot. Задай имя и свободное имя пользователя с окончанием bot. Если бот уже есть, используй его токен.",
       "Скопируй токен целиком, вставь в поле «Токен бота» и нажми «Подключить бота». Без сохранения токена после перезагрузки его нужно ввести снова.");
     const link = el("a", "", "Открыть @BotFather ↗");
     link.href = "https://t.me/BotFather";
@@ -963,7 +963,7 @@
     feedbackLink.rel = "noopener noreferrer";
     feedbackLink.title = "Открыть канал автора в Telegram";
     actions.append(helpButton, feedbackLink, resetAll);
-    body.append(sharedSettings, templateSettings(), el("small", "tm-muted", "Версия 0.22.3-beta"), actions);
+    body.append(sharedSettings, templateSettings(), el("small", "tm-muted", "Версия 0.22.4-beta"), actions);
     const wizard = el("dialog", "tm-wizard");
     wizard.setAttribute("aria-label", "Настройка Telegram");
     root.append(wizard);
@@ -1050,9 +1050,14 @@
         token.type = "password";
         token.autocomplete = "new-password";
         let remember = !!stored();
-        const guide = tip("Как создать бота?", "Открой @BotFather, отправь /newbot. Укажи имя, затем свободное имя пользователя на латинице с окончанием bot. Скопируй токен из ответа целиком. Никому его не пересылай.");
+        const guide = tip("Как создать бота?", "Открой @BotFather в Telegram. Если видишь кнопку Start, нажми её.");
         guide.open = !session;
-        guide.append(link("Открыть @BotFather ↗", "https://t.me/BotFather"));
+        guide.append(link("Открыть @BotFather ↗", "https://t.me/BotFather"),
+          text("Нажми Open (Открыть) слева от поля сообщения. В разделе My bots выбери Create a New Bot."),
+          text("Bot Name — имя бота, например «Мои воспоминания». Поле About (Optional) можно пропустить."),
+          text("После t.me/ введи свободное имя пользователя латиницей с окончанием bot, например MyMemories_27_bot. Нажми Create Bot."),
+          tip("Нет кнопки Open? Создать через команду", "Отправь /newbot в чат с @BotFather. По его подсказкам укажи имя бота, затем свободное имя пользователя с окончанием bot."),
+          text("Скопируй токен бота целиком и вставь в поле ниже. Никому его не передавай."));
         stage(1, "Подключи своего бота", guide, field("Токен бота", token),
           check("Сохранить токен и подключаться автоматически", remember, v => remember = v),
           text("Токен хранится без шифрования в settings.json. Без сохранения после перезагрузки его нужно ввести снова."),
@@ -1124,7 +1129,14 @@
           "Добавь @" + session.bot.username + " в группу и разреши отправку сообщений."),
           field("Название профиля для себя · необязательно", name));
         if (existing) stage(3, "Добавить тему · " + savedProfiles()[existing]);
-        const help = tip("Что такое ID и где взять ссылку?", "ID — номер чата в Telegram. Открой сообщение" + (forum ? " внутри нужной темы" : "") + ". На компьютере нажми правой кнопкой, на телефоне удерживай сообщение. Выбери «Копировать ссылку» и вставь её целиком. Из t.me/c/1234567890/42 получится ID -1001234567890. Последнее число — номер сообщения. Для публичного чата подходит и @имя.");
+        const help = tip("Что такое ID и где взять ссылку?", forum ? "ID — номер чата в Telegram." : "ID — номер чата в Telegram. Открой сообщение. На компьютере нажми правой кнопкой, на телефоне удерживай сообщение. Выбери «Копировать ссылку» и вставь её целиком. Из t.me/c/1234567890/42 получится ID -1001234567890. Последнее число — номер сообщения. Для публичного чата подходит и @имя.");
+        if (forum) {
+          const instructions = text("Открой нужную тему в группе. Скопируй ");
+          instructions.append(el("u", "", "ссылку"), " на сообщение в этой теме и вставь её целиком. Расширение само определит ID чата.");
+          help.append(instructions,
+            text("Из ссылки t.me/c/1234567890/42 получится ID -1001234567890. Берём первое число после /c/ (1234567890) и добавляем перед ним -100."),
+            text("Для публичного чата можно указать @имя."));
+        }
         if (!personal) page.append(field(existing ? "Ссылка на сообщение внутри темы" : "Ссылка на сообщение или ID чата", address), help);
         if (forum) page.append(field("Название темы в TG",title),text("Ссылка вида t.me/c/1234567890/5/42 добавит группу и тему за один раз. Если номера темы нет, используй команду в дополнительных настройках."));
         async function connectTo(raw, valid) {
@@ -1224,7 +1236,9 @@
       if (!restoring) {
         const count = Object.keys(savedProfiles()).length;
         if (!count) account.append(el("b","","Добро пожаловать в Forget Me Not!"), el("p","","Сохраняй цитаты и картинки в Telegram. Подключим бота за пять шагов."));
-        account.append(action(prefs().setupReview && savedProfiles()[prefs().setupReview.chat] ? "Продолжить настройку" : count && owner() ? "＋ Добавить профиль" : "Начать настройку", () => setup()));
+        const start = action(prefs().setupReview && savedProfiles()[prefs().setupReview.chat] ? "Продолжить настройку" : count && owner() ? "＋ Добавить профиль" : "Начать настройку", () => setup());
+        if (!count) start.classList.add("tm-start-setup");
+        account.append(start);
         connection.firstElementChild.textContent = "Профили Telegram · " + count + " · Настройки подключения";
       }
       panel.replaceChildren();
@@ -1477,7 +1491,7 @@
             const format = address.startsWith("@") ? "@имя" :
               address.startsWith("-") ? "ID с минусом" : "числовой ID без минуса";
             const content = [
-              "Forget Me Not 0.22.3-beta",
+              "Forget Me Not 0.22.4-beta",
               "Этап: " + step,
               "Адрес: " + format,
               "Код Telegram: " + (error?.telegramCode ?? "нет"),
@@ -2763,7 +2777,17 @@
       const cancel = action("Отменить", () => finish(false));
       cancel.classList.add("tm-abort");
       status.replaceChildren(label, el("div", "", destination), cancel);
-      const deadline = performance.now() + 3000;
+      // Count only time with a visible, tappable cancellation control.
+      let remaining = 3000, previous = 0;
+      const started = performance.now();
+      function reachable(node) {
+        const r = node.getBoundingClientRect(), v = window.visualViewport;
+        const x = v?.offsetLeft || 0, y = v?.offsetTop || 0;
+        if (!r.width || !r.height || r.left < x || r.top < y ||
+            r.right > x + (v?.width || innerWidth) || r.bottom > y + (v?.height || innerHeight)) return false;
+        if (node.checkVisibility && !node.checkVisibility({opacityProperty:true, visibilityProperty:true})) return false;
+        return node.contains(document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2));
+      }
       const abort = () => finish(false);
       function finish(ok) {
         clearInterval(timer);
@@ -2775,13 +2799,21 @@
       const timer = setInterval(() => {
         if (!dialog.open || document.hidden || session !== current ||
             storyKey(ctx()) !== story) return finish(false);
-        const left = Math.ceil((deadline - performance.now()) / 1000);
+        const now = performance.now();
+        if (!reachable(cancel) || !reachable(label) || !reachable(label.nextElementSibling)) {
+          if (previous || now - started > 600) return finish("editor");
+          return;
+        }
+        if (previous) remaining -= Math.min(now - previous, 150);
+        previous = now;
+        const left = Math.ceil(remaining / 1000);
         if (left <= 0) return finish(true);
         label.textContent = "Отправка через " + left + " с";
       }, 100);
       dialog.addEventListener("cancel", abort);
       dialog.addEventListener("close", abort);
       document.addEventListener("visibilitychange", abort);
+      cancel.addEventListener("pointerdown", abort, {once:true});
       cancel.focus({ preventScroll: true });
     });
   }
@@ -3837,16 +3869,33 @@
       .filter(Boolean).join(" · ");
     dialog.classList.add("tm-fast");
     const anchor = document.querySelector("#form_sheld") || document.querySelector("#send_form");
+    const viewport = window.visualViewport;
     function positionNotice() {
       const rect = anchor?.getBoundingClientRect();
-      const visible = rect?.width && rect.top > 100 && rect.top <= innerHeight;
-      dialog.style.setProperty("--tm-bottom", (visible ? innerHeight - rect.top + 4 : 12) + "px");
-      dialog.style.setProperty("--tm-center", (visible ? rect.left + rect.width / 2 : innerWidth / 2) + "px");
-      dialog.style.setProperty("--tm-width", (visible ? rect.width : innerWidth) * 0.96 + "px");
+      const left = viewport?.offsetLeft || 0, top = viewport?.offsetTop || 0;
+      const width = viewport?.width || innerWidth, height = viewport?.height || innerHeight;
+      const visible = rect?.width > 280 && rect.top > top + 120 && rect.top <= top + height &&
+        rect.left >= left && rect.right <= left + width;
+      const bottom = visible ? rect.top - 4 : top + height - 12;
+      dialog.style.setProperty("--tm-bottom", (innerHeight - bottom) + "px");
+      dialog.style.setProperty("--tm-center", (visible ? rect.left + rect.width / 2 : left + width / 2) + "px");
+      dialog.style.setProperty("--tm-width", (visible ? rect.width : width) * 0.96 + "px");
+    }
+    // A non-modal top layer keeps the conversation scrollable under the notice.
+    const layer = el("div", "tm-notice-layer");
+    if (layer.showPopover) {
+      layer.setAttribute("popover", "manual");
+      document.body.append(layer);
+      try {
+        layer.showPopover();
+        layer.append(dialog);
+      } catch { layer.remove(); }
     }
     positionNotice();
     const observer = new ResizeObserver(positionNotice);
     if (anchor) observer.observe(anchor);
+    viewport?.addEventListener("resize", positionNotice);
+    viewport?.addEventListener("scroll", positionNotice);
     window.addEventListener("resize", positionNotice);
     dialog.show();
     const channelQuick = kindOf(profile.value) === "channel";
@@ -3855,6 +3904,10 @@
         busy = true;
         const proceed = await waitForSend(status, destination, story);
         busy = false;
+        if (proceed === "editor") {
+          status.textContent = "Панель отмены недоступна. Цитата не отправлена.";
+          return;
+        }
         if (!proceed) {
           dialog.close();
           return;
@@ -3865,7 +3918,11 @@
       await send.onclick();
     } finally {
       observer.disconnect();
+      viewport?.removeEventListener("resize", positionNotice);
+      viewport?.removeEventListener("scroll", positionNotice);
       window.removeEventListener("resize", positionNotice);
+      if (layer.contains(dialog)) document.body.append(dialog);
+      layer.remove();
       dialog.classList.remove("tm-fast");
       const reopen = dialog.open && !sent;
       if (reopen) dialog.close();
