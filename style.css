@@ -1291,19 +1291,65 @@ dialog.tm-dialog.tm-decor .tm-footer button.menu_button.tm-send[aria-disabled="t
 #chat .mes_text.tm-image-action-host {position:relative;}
 .tm-image-action.tm-image-anchored {position:absolute;}
 
-.tm-settings .tm-settings-actions {display:flex;flex-wrap:wrap;justify-content:flex-end;align-items:center;gap:8px;margin:12px 0 16px;}
-.tm-settings .tm-settings-actions .tm-action {margin:0;min-height:44px;width:auto;}
-.tm-settings .tm-settings-actions .tm-feedback {
+#tm-settings .tm-settings-actions {
+  display:flex;
+  align-items:center;
+  flex-wrap:wrap;
+  gap:6px;
+  margin:10px 0 14px;
+}
+#tm-settings .tm-settings-actions .tm-action {
+  --ink:#a9d8ff;
   display:inline-flex;
   align-items:center;
   justify-content:center;
+  gap:5px;
   box-sizing:border-box;
-  color:inherit;
+  width:auto;
+  min-height:34px;
+  margin:0;
+  padding:5px 6px;
+  border:0;
+  border-radius:18px;
+  background:color-mix(in srgb,var(--ink) 12%,transparent);
+  color:color-mix(in srgb,var(--ink) 55%,currentColor);
+  font:500 13px/1.3 system-ui,sans-serif;
+  text-shadow:none;
+  box-shadow:none;
   text-decoration:none;
-  border-color:#8ecbf0;
+  white-space:nowrap;
 }
-.tm-settings .tm-settings-actions .tm-help-open {border-color:#b9d1ed;}
-.tm-settings .tm-settings-actions .tm-reset-all {margin:0;}
+#tm-settings .tm-settings-actions .tm-reset-all {
+  --ink:#ff998e;
+  margin-inline-start:auto;
+}
+#tm-settings .tm-settings-actions .tm-action:is(:hover,:focus-visible) {
+  background:color-mix(in srgb,var(--ink) 24%,transparent);
+}
+#tm-settings .tm-settings-actions .tm-action::before {
+  content:"";
+  width:15px;
+  height:15px;
+  background:currentColor;
+  mask:var(--icon) center/contain no-repeat;
+}
+@media (any-pointer:coarse) {
+  #tm-settings .tm-settings-actions .tm-action {
+    min-height:44px;
+    border-block:5px solid transparent;
+    background-clip:padding-box;
+    border-radius:22px;
+  }
+}
+#tm-settings .tm-settings-actions .tm-help-open {
+  --icon:url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'><path fill='none' stroke='black' stroke-width='2' stroke-linejoin='round' stroke-linecap='round' d='M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0 M12 11v6 M12 7v.3'/></svg>");
+}
+#tm-settings .tm-settings-actions .tm-feedback {
+  --icon:url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'><path fill='none' stroke='black' stroke-width='2' stroke-linejoin='round' stroke-linecap='round' d='M2 10 22 3l-5 18-6-6-4 3v-6L2 10 M7 12 22 3 11 15'/></svg>");
+}
+#tm-settings .tm-settings-actions .tm-reset-all {
+  --icon:url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'><path fill='none' stroke='black' stroke-width='2' stroke-linejoin='round' stroke-linecap='round' d='M4 4v6h6 M4 10a8.5 8.5 0 1 1 1 7'/></svg>");
+}
 dialog.tm-help-dialog {
   width:min(92vw,620px);
   max-height:84dvh;
@@ -1513,7 +1559,7 @@ dialog.tm-publication[open] {
   background:var(--bouquet) center / contain no-repeat !important;
 }
 #tm-settings .tm-wordmark > span.tm-brand-name {
-  padding:0 3px !important;
+  padding:.14em 3px .22em !important;
   white-space:nowrap !important;
   flex:none !important;
   font:italic 400 clamp(18px,5.9vw,23px)/1 "FMN Bonum",serif !important;

@@ -957,13 +957,13 @@
     const actions = el("div", "tm-settings-actions");
     const helpButton = action("Справка", () => help.showModal());
     helpButton.classList.add("tm-help-open");
-    const feedbackLink = el("a", "menu_button tm-action tm-feedback", "Обратная связь ↗");
+    const feedbackLink = el("a", "menu_button tm-action tm-feedback", "Обратная связь");
     feedbackLink.href = "https://t.me/nivladish";
     feedbackLink.target = "_blank";
     feedbackLink.rel = "noopener noreferrer";
     feedbackLink.title = "Открыть канал автора в Telegram";
     actions.append(helpButton, feedbackLink, resetAll);
-    body.append(sharedSettings, templateSettings(), el("small", "tm-muted", "Версия 0.22.5-beta"), actions);
+    body.append(sharedSettings, templateSettings(), el("small", "tm-muted", "Версия 0.22.6-beta"), actions);
     const wizard = el("dialog", "tm-wizard");
     wizard.setAttribute("aria-label", "Настройка Telegram");
     root.append(wizard);
@@ -1491,7 +1491,7 @@
             const format = address.startsWith("@") ? "@имя" :
               address.startsWith("-") ? "ID с минусом" : "числовой ID без минуса";
             const content = [
-              "Forget Me Not 0.22.5-beta",
+              "Forget Me Not 0.22.6-beta",
               "Этап: " + step,
               "Адрес: " + format,
               "Код Telegram: " + (error?.telegramCode ?? "нет"),
